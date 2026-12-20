@@ -12,6 +12,7 @@ BuildRequires:  alsa-lib-devel
 BuildRequires:  clang
 BuildRequires:  cmake
 BuildRequires:  curl
+BuildRequires:  desktop-file-utils
 BuildRequires:  fontconfig-devel
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
@@ -84,9 +85,10 @@ tar -xzf "target/release/zed-linux-$(uname -m).tar.gz" \
 
 ln -s "%{_libdir}/zed/bin/zed" "%{buildroot}%{_bindir}/zed"
 
-install -Dpm 0644 \
+install -Dpm 0755 \
     "%{buildroot}%{_libdir}/zed/share/applications/dev.zed.Zed.desktop" \
     "%{buildroot}%{_datadir}/applications/dev.zed.Zed.desktop"
+desktop-file-validate "%{buildroot}%{_datadir}/applications/dev.zed.Zed.desktop"
 install -Dpm 0644 \
     "%{buildroot}%{_libdir}/zed/share/icons/hicolor/512x512/apps/zed.png" \
     "%{buildroot}%{_datadir}/icons/hicolor/512x512/apps/zed.png"
