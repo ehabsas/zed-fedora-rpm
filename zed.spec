@@ -29,6 +29,7 @@ BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
+BuildRequires:  patchelf
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin
@@ -84,6 +85,11 @@ install -d "%{buildroot}%{_bindir}"
 install -d "%{buildroot}%{_libdir}/zed"
 tar -xzf "target/release/zed-linux-$(uname -m).tar.gz" \
     -C "%{buildroot}%{_libdir}/zed" --strip-components=1
+
+# Fedora RPM QA rejects the redundant system-library RPATH. System library
+# directories are already in the dynamic loader default search path.
+patchelf --set-rpath '$ORIGIN/../lib' \
+    "%{buildroot}%{_libdir}/zed/libexec/zed-editor"
 
 ln -s "%{_libdir}/zed/bin/zed" "%{buildroot}%{_bindir}/zed"
 
