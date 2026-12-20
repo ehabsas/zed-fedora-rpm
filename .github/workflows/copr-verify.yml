@@ -43,7 +43,7 @@ jobs:
             exit 1
           fi
           install -d -m 0700 "${HOME}/.config"
-          printf '%s\\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
+          printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
 
       - name: Monitor all required chroots until terminal state
@@ -66,21 +66,21 @@ jobs:
 
           echo "Monitoring COPR build ${BUILD_ID}: ${build_url}"
           while true; do
-            if ! copr-cli monitor ehabsas/zed \\
-              --fields name,chroot,build_id,state,url_build,url_build_log,url_backend_log \\
+            if ! copr-cli monitor ehabsas/zed \
+              --fields name,chroot,build_id,state,url_build,url_build_log,url_backend_log \
               --output-format json > "${monitor_file}"; then
               echo "::error::Could not retrieve COPR status for build ${BUILD_ID}."
               exit 1
             fi
 
-            jq -s --arg build_id "${BUILD_ID}" \\
-              '[.[] | select((.build_id | tostring) == $build_id)]' \\
+            jq -s --arg build_id "${BUILD_ID}" \
+              '[.[] | select((.build_id | tostring) == $build_id)]' \
               "${monitor_file}" > "${matching_file}"
 
             all_succeeded=true
             terminal_failure=false
             for chroot in "${expected_chroots[@]}"; do
-              row="$(jq -c --arg chroot "${chroot}" \\
+              row="$(jq -c --arg chroot "${chroot}" \
                 '[.[] | select(.chroot == $chroot)] | first // empty' "${matching_file}")"
               state="missing"
               if [[ -n "${row}" ]]; then
@@ -114,15 +114,15 @@ jobs:
           done
 
           {
-            printf '## COPR verification\\n\\n'
-            printf -- '- Build: [#%s](%s)\\n' "${BUILD_ID}" "${build_url}"
-            printf '\\n### Per-chroot status\\n\\n'
-            printf '| Chroot | Status | Build log | Backend log |\\n'
-            printf '|---|---|---|---|\\n'
+            printf '## COPR verification\n\n'
+            printf -- '- Build: [#%s](%s)\n' "${BUILD_ID}" "${build_url}"
+            printf '\n### Per-chroot status\n\n'
+            printf '| Chroot | Status | Build log | Backend log |\n'
+            printf '|---|---|---|---|\n'
           } >> "${GITHUB_STEP_SUMMARY}"
 
           for chroot in "${expected_chroots[@]}"; do
-            row="$(jq -c --arg chroot "${chroot}" \\
+            row="$(jq -c --arg chroot "${chroot}" \
               '[.[] | select(.chroot == $chroot)] | first // empty' "${matching_file}")"
             state="missing"
             build_log=""
@@ -132,9 +132,9 @@ jobs:
               build_log="$(jq -r '.url_build_log // empty' <<< "${row}")"
               backend_log="$(jq -r '.url_backend_log // empty' <<< "${row}")"
             fi
-            printf '| `%s` | **%s** | %s | %s |\\n' \\
-              "${chroot}" "${state}" \\
-              "${build_log:+[log](${build_log})}" \\
+            printf '| `%s` | **%s** | %s | %s |\n' \
+              "${chroot}" "${state}" \
+              "${build_log:+[log](${build_log})}" \
               "${backend_log:+[log](${backend_log})}" >> "${GITHUB_STEP_SUMMARY}"
           done
 
@@ -149,26 +149,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for chroot in \\
-            fedora-44-x86_64 fedora-44-aarch64 \\
+          for chroot in \
+            fedora-44-x86_64 fedora-44-aarch64 \
             fedora-45-x86_64 fedora-45-aarch64; do
             arch="${chroot##*_}"
             artifact_dir="$(mktemp -d "${RUNNER_TEMP}/copr-${chroot}.XXXXXX")"
 
-            if ! copr-cli download-build "${BUILD_ID}" \\
+            if ! copr-cli download-build "${BUILD_ID}" \
               --chroot "${chroot}" --rpms --dest "${artifact_dir}"; then
               echo "::error::Could not download RPM artifacts for ${chroot}."
               exit 1
             fi
 
             rpm_file="$(
-              find "${artifact_dir}" -type f \\
-                -name "zed-*. ${arch}.rpm" -size +0c -print -quit
+              find "${artifact_dir}" -type f \
+                -name "zed-*.${arch}.rpm" -size +0c -print -quit
             )"
             if [[ -z "${rpm_file}" ]]; then
               rpm_file="$(
-                find "${artifact_dir}" -type f \\
-                  -name "zed-*. ${arch}.rpm" -size +0c -print -quit
+                find "${artifact_dir}" -type f \
+                  -name "zed-*.${arch}.rpm" -size +0c -print -quit
               )"
             fi
             if [[ -z "${rpm_file}" ]]; then
@@ -177,11 +177,11 @@ jobs:
               exit 1
             fi
 
-            printf -- '- Verified `%s`: `%s`\\n' \
+            printf -- '- Verified `%s`: `%s`\n' \
               "${chroot}" "${rpm_file#"${artifact_dir}"/}" >> "${GITHUB_STEP_SUMMARY}"
             echo "Verified ${chroot}: ${rpm_file}"
             rm -rf -- "${artifact_dir}"
           done
 
-          printf '\\n**PASS: all four chroots succeeded and RPM artifacts were downloaded.**\\n' \
+          printf '\n**PASS: all four chroots succeeded and RPM artifacts were downloaded.**\n' \
             >> "${GITHUB_STEP_SUMMARY}"
