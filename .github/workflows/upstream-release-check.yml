@@ -1,0 +1,107 @@
+name: Check upstream Zed release
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-zed-release-check
+  cancel-in-progress: false
+
+jobs:
+  check-release:
+    name: Check for a newer stable Zed release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Open a draft update PR when upstream is newer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          latest_tag="$(
+            curl --fail --silent --show-error \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              https://api.github.com/repos/zed-industries/zed/releases/latest |
+              jq -r '.tag_name // empty'
+          )"
+
+          if [[ ! "${latest_tag}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Unexpected latest stable Zed release tag: ${latest_tag:-<empty>}"
+            exit 1
+          fi
+          latest_version="${BASH_REMATCH[1]}"
+
+          current_version="$(
+            awk '$1 == "Version:" { print $2; exit }' zed.spec
+          )"
+          if [[ ! "${current_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not parse the current Version from zed.spec."
+            exit 1
+          fi
+
+          newest_version="$(
+            printf '%s\n%s\n' "${current_version}" "${latest_version}" |
+              sort -V | tail -n 1
+          )"
+
+          echo "Packaged version: ${current_version}"
+          echo "Latest upstream version: ${latest_version}"
+
+          if [[ "${newest_version}" != "${latest_version}" ||
+                "${current_version}" == "${latest_version}" ]]; then
+            echo "No newer stable upstream release is available."
+            exit 0
+          fi
+
+          open_release_prs="$(
+            gh pr list --state open --base main --json headRefName \
+              --jq '[.[] | select(.headRefName | startswith("automation/upstream-zed-"))] | length'
+          )"
+          if [[ "${open_release_prs}" -gt 0 ]]; then
+            echo "An upstream-release PR is already open; waiting for its COPR result and merge."
+            exit 0
+          fi
+
+          branch="automation/upstream-zed-${latest_version}-${GITHUB_RUN_NUMBER}"
+          git fetch origin main
+          git checkout -b "${branch}" origin/main
+
+          sed -i -E \
+            "s/^Version:[[:space:]]+.*/Version:        ${latest_version}/" \
+            zed.spec
+
+          git diff --check
+          if git diff --quiet -- zed.spec; then
+            echo "The spec already contains the upstream version."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add zed.spec
+          git commit -m "Update Zed to ${latest_version}"
+          git push origin "${branch}"
+
+          gh pr create \
+            --draft \
+            --base main \
+            --head "${branch}" \
+            --title "Update Zed to ${latest_version}" \
+            --body "A newer stable Zed release was detected upstream.
+
+          This draft PR updates the RPM spec to ${latest_version}. The COPR workflow will build Fedora 44/45 on x86_64/aarch64 and verify that each RPM can be downloaded. Merge this PR only after that workflow succeeds in all four chroots."
