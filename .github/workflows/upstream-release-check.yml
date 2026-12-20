@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -105,3 +106,6 @@ jobs:
             --body "A newer stable Zed release was detected upstream.
 
           This draft PR updates the RPM spec to ${latest_version}. The COPR workflow will build Fedora 44/45 on x86_64/aarch64 and verify that each RPM can be downloaded. Merge this PR only after that workflow succeeds in all four chroots."
+
+          echo "Dispatching COPR build for the new upstream release branch."
+          gh workflow run copr-build.yml --ref "${branch}"

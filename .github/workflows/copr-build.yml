@@ -1,32 +1,13 @@
 name: COPR build
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "zed.spec"
-      - ".copr/**"
-      - ".github/workflows/**"
-  pull_request:
-    branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    paths:
-      - "zed.spec"
-      - ".copr/**"
-      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: copr-zed-${{ github.event.pull_request.head.ref || github.ref }}
+  group: copr-zed-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -61,7 +42,7 @@ jobs:
 
       - name: Submit, monitor, and verify all chroots
         env:
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -o pipefail
