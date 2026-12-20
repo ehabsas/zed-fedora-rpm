@@ -7,7 +7,6 @@ on:
     paths:
       - "zed.spec"
       - ".copr/**"
-      - ".github/workflows/copr-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -52,7 +51,7 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
-          copr-cli buildscm \
+          if ! build_output="$(copr-cli buildscm \
             --clone-url "https://github.com/ehabsas/zed-fedora-rpm.git" \
             --commit "${COMMIT_SHA}" \
             --spec zed.spec \
@@ -63,13 +62,24 @@ jobs:
             --chroot fedora-44-aarch64 \
             --chroot fedora-45-x86_64 \
             --chroot fedora-45-aarch64 \
-            ehabsas/zed
+            ehabsas/zed 2>&1)"; then
+            printf '%s\n' "${build_output}"
+            exit 1
+          fi
+
+          printf '%s\n' "${build_output}"
+          build_id="$(printf '%s\n' "${build_output}" | sed -nE 's#.*coprs/build/([0-9]+).*#\1#p' | tail -n 1)"
+
+          if [[ -z "${build_id}" ]]; then
+            echo "::error::COPR accepted no identifiable build ID."
+            exit 1
+          fi
 
           {
-            echo "## COPR build submitted"
-            echo
-            echo "- Commit: `${COMMIT_SHA}`"
-            echo "- Project: [ehabsas/zed](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/)"
-            echo "- Chroots: Fedora 44/45, x86_64/aarch64"
-            echo "- COPR timeout: 180000 seconds"
+            printf '## COPR build submitted\n\n'
+            printf -- '- Commit: `%s`\n' "${COMMIT_SHA}"
+            printf -- '- Build: [#%s](https://copr.fedorainfracloud.org/coprs/build/%s)\n' "${build_id}" "${build_id}"
+            printf -- '- Project: [ehabsas/zed](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/)\n'
+            printf -- '- Chroots: Fedora 44/45, x86_64/aarch64\n'
+            printf -- '- COPR timeout: 180000 seconds\n'
           } >> "${GITHUB_STEP_SUMMARY}"
