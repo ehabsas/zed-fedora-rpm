@@ -68,7 +68,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 
 rustup toolchain install 1.100.0 --profile minimal
 
-./script/bundle-linux --skip-sentry
+env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
 %check
 test -s "target/release/zed-linux-$(uname -m).tar.gz"
