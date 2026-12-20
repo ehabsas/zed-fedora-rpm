@@ -80,6 +80,7 @@ tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
     grep -qx 'zed.app/licenses.md'
 
 %install
+install -d "%{buildroot}%{_bindir}"
 install -d "%{buildroot}%{_libdir}/zed"
 tar -xzf "target/release/zed-linux-$(uname -m).tar.gz" \
     -C "%{buildroot}%{_libdir}/zed" --strip-components=1
