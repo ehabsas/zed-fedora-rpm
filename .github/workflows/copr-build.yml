@@ -66,8 +66,8 @@ jobs:
             ehabsas/zed 2>&1 | tee "${log_file}"
 
           build_id="$(
-            grep -Eo 'coprs/build/[0-9]+' "${log_file}" |
-              tail -n 1 | cut -d/ -f3 || true
+            grep -Eo 'coprs/build/[0-9]+|Created builds?: [0-9]+' "${log_file}" |
+              tail -n 1 | grep -Eo '[0-9]+' | tail -n 1 || true
           )"
           if [[ -z "${build_id}" ]]; then
             echo "::error::COPR did not return a recognizable build ID."
