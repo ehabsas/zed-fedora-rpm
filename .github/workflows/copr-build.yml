@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Install COPR CLI
-        run: dnf -y install copr-cli
+        run: dnf -y install copr-cli gh
 
       - name: Configure COPR credentials
         env:
@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
           install -d -m 0700 "${HOME}/.config"
-          printf '%s\\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
+          printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
 
       - name: Enable network access for Rust dependency downloads
@@ -53,16 +53,16 @@ jobs:
           set -euo pipefail
           log_file="${RUNNER_TEMP}/copr-submit.log"
 
-          copr-cli buildscm \\
-            --clone-url "https://github.com/ehabsas/zed-fedora-rpm.git" \\
-            --commit "${COMMIT_SHA}" \\
-            --spec zed.spec \\
-            --method make_srpm \\
-            --nowait \\
-            --chroot fedora-44-x86_64 \\
-            --chroot fedora-44-aarch64 \\
-            --chroot fedora-45-x86_64 \\
-            --chroot fedora-45-aarch64 \\
+          copr-cli buildscm \
+            --clone-url "https://github.com/ehabsas/zed-fedora-rpm.git" \
+            --commit "${COMMIT_SHA}" \
+            --spec zed.spec \
+            --method make_srpm \
+            --nowait \
+            --chroot fedora-44-x86_64 \
+            --chroot fedora-44-aarch64 \
+            --chroot fedora-45-x86_64 \
+            --chroot fedora-45-aarch64 \
             ehabsas/zed 2>&1 | tee "${log_file}"
 
           build_id="$(
@@ -77,10 +77,10 @@ jobs:
           build_url="https://copr.fedorainfracloud.org/coprs/build/${build_id}"
           echo "build_id=${build_id}" >> "${GITHUB_OUTPUT}"
           {
-            printf '## COPR build submitted\\n\\n'
-            printf -- '- Commit: `%s`\\n' "${COMMIT_SHA}"
-            printf -- '- Build: [#%s](%s)\\n' "${build_id}" "${build_url}"
-            printf -- '- Verification: %s\\n' "${{ inputs.verify && 'scheduled as a separate workflow' || 'not requested' }}"
+            printf '## COPR build submitted\n\n'
+            printf -- '- Commit: `%s`\n' "${COMMIT_SHA}"
+            printf -- '- Build: [#%s](%s)\n' "${build_id}" "${build_url}"
+            printf -- '- Verification: %s\n' "${{ inputs.verify && 'scheduled as a separate workflow' || 'not requested' }}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Dispatch separate verification workflow
@@ -91,8 +91,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh workflow run copr-verify.yml \\
-            --repo "${GITHUB_REPOSITORY}" \\
-            --ref main \\
+          gh workflow run copr-verify.yml \
+            --repo "${GITHUB_REPOSITORY}" \
+            --ref main \
             --field build_id="${BUILD_ID}"
           echo "Dispatched COPR verification for build ${BUILD_ID}."
