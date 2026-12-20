@@ -1,32 +1,26 @@
 name: COPR build
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "zed.spec"
-      - ".copr/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: copr-zed-main
+  group: copr-zed-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  submit:
-    name: Submit Fedora 44/45 builds
+  build:
+    name: Build and verify Fedora 44/45 RPMs
     runs-on: ubuntu-latest
     container:
       image: fedora:45
-    timeout-minutes: 15
+    timeout-minutes: 360
     steps:
-      - name: Install COPR CLI
+      - name: Install COPR CLI and verification tools
         run: |
-          dnf -y install copr-cli
+          dnf -y install copr-cli jq wget
 
       - name: Configure COPR credentials
         env:
@@ -46,40 +40,142 @@ jobs:
         run: |
           copr-cli modify --enable-net on ehabsas/zed
 
-      - name: Submit all supported chroots
+      - name: Submit, monitor, and verify all chroots
         env:
           COMMIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
-          if ! build_output="$(copr-cli buildscm \
+          set -o pipefail
+
+          expected_chroots=(
+            fedora-44-x86_64
+            fedora-44-aarch64
+            fedora-45-x86_64
+            fedora-45-aarch64
+          )
+
+          echo "Submitting COPR build for commit ${COMMIT_SHA}."
+          set +e
+          copr-cli buildscm \
             --clone-url "https://github.com/ehabsas/zed-fedora-rpm.git" \
             --commit "${COMMIT_SHA}" \
             --spec zed.spec \
             --method make_srpm \
             --timeout 180000 \
-            --nowait \
             --chroot fedora-44-x86_64 \
             --chroot fedora-44-aarch64 \
             --chroot fedora-45-x86_64 \
             --chroot fedora-45-aarch64 \
-            ehabsas/zed 2>&1)"; then
-            printf '%s\n' "${build_output}"
-            exit 1
-          fi
+            ehabsas/zed 2>&1 | tee "${RUNNER_TEMP}/copr-build.log"
+          build_status="${PIPESTATUS[0]}"
+          set -e
 
-          printf '%s\n' "${build_output}"
-          build_id="$(printf '%s\n' "${build_output}" | sed -nE 's#.*coprs/build/([0-9]+).*#\1#p' | tail -n 1)"
+          build_id="$(
+            grep -Eo 'coprs/build/[0-9]+' "${RUNNER_TEMP}/copr-build.log" |
+              tail -n 1 |
+              cut -d/ -f3 || true
+          )"
 
           if [[ -z "${build_id}" ]]; then
-            echo "::error::COPR accepted no identifiable build ID."
+            echo "::error::COPR did not return a recognizable build ID."
+            cat "${RUNNER_TEMP}/copr-build.log"
             exit 1
           fi
 
+          build_url="https://copr.fedorainfracloud.org/coprs/build/${build_id}"
+          echo "COPR build: ${build_url}"
+
           {
-            printf '## COPR build submitted\n\n'
+            printf '## COPR build result\n\n'
             printf -- '- Commit: `%s`\n' "${COMMIT_SHA}"
-            printf -- '- Build: [#%s](https://copr.fedorainfracloud.org/coprs/build/%s)\n' "${build_id}" "${build_id}"
+            printf -- '- Build: [#%s](%s)\n' "${build_id}" "${build_url}"
             printf -- '- Project: [ehabsas/zed](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/)\n'
-            printf -- '- Chroots: Fedora 44/45, x86_64/aarch64\n'
-            printf -- '- COPR timeout: 180000 seconds\n'
+            printf -- '- Expected chroots: Fedora 44/45, x86_64/aarch64\n'
           } >> "${GITHUB_STEP_SUMMARY}"
+
+          monitor_file="${RUNNER_TEMP}/copr-monitor.jsonl"
+          if ! copr-cli monitor ehabsas/zed \
+            --fields name,chroot,build_id,state,url_build,url_build_log,url_backend_log \
+            --output-format json > "${monitor_file}"; then
+            echo "::error::Could not retrieve per-chroot COPR status."
+            exit 1
+          fi
+
+          matching_file="${RUNNER_TEMP}/copr-build-chroots.json"
+          jq -s --arg build_id "${build_id}" \
+            '[.[] | select((.build_id | tostring) == $build_id)]' \
+            "${monitor_file}" > "${matching_file}"
+
+          all_chroots_succeeded=true
+          {
+            printf '\n### Per-chroot status\n\n'
+            printf '| Chroot | Status | Build log | Backend log |\n'
+            printf '|---|---|---|---|\n'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          for chroot in "${expected_chroots[@]}"; do
+            row="$(jq -c --arg chroot "${chroot}" \
+              '[.[] | select(.chroot == $chroot)] | first // empty' \
+              "${matching_file}")"
+
+            if [[ -z "${row}" ]]; then
+              state="missing"
+              build_log=""
+              backend_log=""
+            else
+              state="$(jq -r '.state // "unknown"' <<< "${row}")"
+              build_log="$(jq -r '.url_build_log // empty' <<< "${row}")"
+              backend_log="$(jq -r '.url_backend_log // empty' <<< "${row}")"
+            fi
+
+            printf '| `%s` | **%s** | %s | %s |\n' \
+              "${chroot}" "${state}" \
+              "${build_log:+[log](${build_log})}" \
+              "${backend_log:+[log](${backend_log})}" \
+              >> "${GITHUB_STEP_SUMMARY}"
+
+            if [[ "${state}" != "succeeded" ]]; then
+              all_chroots_succeeded=false
+            fi
+          done
+
+          if [[ "${build_status}" -ne 0 || "${all_chroots_succeeded}" != true ]]; then
+            echo "::error::COPR build did not succeed in every required chroot."
+            exit 1
+          fi
+
+          echo
+          echo "All four chroots succeeded. Verifying published RPM downloads."
+
+          for chroot in "${expected_chroots[@]}"; do
+            arch="${chroot##*_}"
+            artifact_dir="$(mktemp -d "${RUNNER_TEMP}/copr-${chroot}.XXXXXX")"
+
+            if ! copr-cli download-build "${build_id}" \
+              --chroot "${chroot}" --rpms --dest "${artifact_dir}"; then
+              echo "::error::Could not download RPM artifacts for ${chroot}."
+              exit 1
+            fi
+
+            rpm_file="$(
+              find "${artifact_dir}" -type f \
+                -name "zed-*.${arch}.rpm" -size +0c -print -quit
+            )"
+
+            if [[ -z "${rpm_file}" ]]; then
+              echo "::error::No non-empty zed RPM artifact was found for ${chroot}."
+              find "${artifact_dir}" -maxdepth 4 -type f -print
+              exit 1
+            fi
+
+            printf -- '- Verified `%s`: `%s`\n' "${chroot}" "${rpm_file#"${artifact_dir}"/}" \
+              >> "${GITHUB_STEP_SUMMARY}"
+            echo "Verified ${chroot}: ${rpm_file}"
+            rm -rf -- "${artifact_dir}"
+          done
+
+          {
+            printf '\n**PASS: All four COPR builds succeeded and RPM artifacts were downloaded successfully.**\n'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          echo "COPR build and artifact verification completed successfully."

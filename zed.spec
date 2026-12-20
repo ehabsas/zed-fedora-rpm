@@ -1,3 +1,5 @@
+%global debug_package %{nil}
+
 Name:           zed
 Version:        1.33.0
 Release:        %autorelease
@@ -91,7 +93,7 @@ tar -xzf "target/release/zed-linux-$(uname -m).tar.gz" \
 patchelf --set-rpath '$ORIGIN/../lib' \
     "%{buildroot}%{_libdir}/zed/libexec/zed-editor"
 
-ln -s "%{_libdir}/zed/bin/zed" "%{buildroot}%{_bindir}/zed"
+ln -s "../%{_lib}/zed/bin/zed" "%{buildroot}%{_bindir}/zed"
 
 install -Dpm 0755 \
     "%{buildroot}%{_libdir}/zed/share/applications/dev.zed.Zed.desktop" \
@@ -110,6 +112,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %license LICENSE-GPL LICENSE-APACHE
 %license %{_libdir}/zed/licenses.md
 %{_bindir}/zed
+%exclude %{_libdir}/zed/licenses.md
 %{_libdir}/zed/
 %{_datadir}/applications/dev.zed.Zed.desktop
 %{_datadir}/icons/hicolor/512x512/apps/zed.png
