@@ -1,0 +1,75 @@
+name: COPR build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "zed.spec"
+      - ".copr/**"
+      - ".github/workflows/copr-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copr-zed-main
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit Fedora 44/45 builds
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:45
+    timeout-minutes: 15
+    steps:
+      - name: Install COPR CLI
+        run: |
+          dnf -y install copr-cli
+
+      - name: Configure COPR credentials
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        shell: bash
+        run: |
+          if [[ -z "${COPR_CONFIG:-}" ]]; then
+            echo "::error::The COPR_CONFIG repository secret is missing."
+            exit 1
+          fi
+
+          install -d -m 0700 "${HOME}/.config"
+          printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
+          chmod 0600 "${HOME}/.config/copr"
+
+      - name: Enable network access for Rust dependency downloads
+        run: |
+          copr-cli modify --enable-net on ehabsas/zed
+
+      - name: Submit all supported chroots
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          copr-cli buildscm \
+            --clone-url "https://github.com/ehabsas/zed-fedora-rpm.git" \
+            --commit "${COMMIT_SHA}" \
+            --spec zed.spec \
+            --method make_srpm \
+            --timeout 180000 \
+            --nowait \
+            --chroot fedora-44-x86_64 \
+            --chroot fedora-44-aarch64 \
+            --chroot fedora-45-x86_64 \
+            --chroot fedora-45-aarch64 \
+            ehabsas/zed
+
+          {
+            echo "## COPR build submitted"
+            echo
+            echo "- Commit: `${COMMIT_SHA}`"
+            echo "- Project: [ehabsas/zed](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/)"
+            echo "- Chroots: Fedora 44/45, x86_64/aarch64"
+            echo "- COPR timeout: 180000 seconds"
+          } >> "${GITHUB_STEP_SUMMARY}"

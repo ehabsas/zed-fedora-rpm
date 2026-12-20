@@ -35,6 +35,7 @@ BuildRequires:  perl-FindBin
 BuildRequires:  perl-IPC-Cmd
 BuildRequires:  pipewire-devel
 BuildRequires:  pkgconf-pkg-config
+BuildRequires:  rpmautospec
 BuildRequires:  sqlite-devel
 BuildRequires:  tar
 BuildRequires:  vulkan-loader-devel
@@ -99,7 +100,7 @@ install -Dpm 0644 \
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %files
-%license LICENSE
+%license LICENSE-GPL LICENSE-APACHE
 %license %{_libdir}/zed/licenses.md
 %{_bindir}/zed
 %{_libdir}/zed/
