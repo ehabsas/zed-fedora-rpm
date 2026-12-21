@@ -109,7 +109,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          # shellcheck disable=SC2016
           VERSION="${VERSION#v}"
           [[ "${X86_BUILD_ID}" =~ ^[0-9]+$ && "${ARM_BUILD_ID}" =~ ^[0-9]+$ ]]
           expected=(
@@ -131,7 +130,7 @@ jobs:
             for item in "${expected[@]}"; do
               chroot="${item%%:*}"
               build_id="${item##*:}"
-              row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" "[.[] | select((.chroot == \$chroot) and ((.build_id | tostring) == \$id))] | first // empty" "${matching_file}")"
+              row="$(jq -c "[.[] | select(.chroot == \\\"${chroot}\\\" and (.build_id | tostring) == \\\"${build_id}\\\")] | first // empty" "${matching_file}")"
               state="missing"
               [[ -z "${row}" ]] || state="$(jq -r '.state // "unknown"' <<< "${row}")"
               echo "${chroot} (build ${build_id}): ${state}"
@@ -159,7 +158,7 @@ jobs:
           for item in "${expected[@]}"; do
             chroot="${item%%:*}"
             build_id="${item##*:}"
-            row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" "[.[] | select((.chroot == \$chroot) and ((.build_id | tostring) == \$id))] | first // empty" "${matching_file}")"
+            row="$(jq -c "[.[] | select(.chroot == \\\"${chroot}\\\" and (.build_id | tostring) == \\\"${build_id}\\\")] | first // empty" "${matching_file}")"
             state="missing"; build_log=""; backend_log=""
             if [[ -n "${row}" ]]; then
               state="$(jq -r '.state // "unknown"' <<< "${row}")"
