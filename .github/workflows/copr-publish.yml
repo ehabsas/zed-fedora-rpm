@@ -66,6 +66,9 @@ jobs:
           printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
 
+      - name: Enable network access for source builds
+        run: copr-cli modify --enable-net on ehabsas/zed
+
       - name: Submit x86_64 and aarch64 SRPMs to COPR
         id: submit
         env:
