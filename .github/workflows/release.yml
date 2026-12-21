@@ -61,10 +61,14 @@ jobs:
             exit 1
           }
           TAG="v${VERSION}"
-          gh api "repos/zed-industries/zed/releases/tags/${TAG}" >/dev/null || {
-            echo "::error::Upstream stable release ${TAG} does not exist."
+          UPSTREAM_TAG="$(gh api "repos/zed-industries/zed/releases/tags/${TAG}" --jq 'select(.draft == false and .prerelease == false) | .tag_name')" || {
+            echo "::error::Upstream release ${TAG} could not be retrieved."
             exit 1
           }
+          if [[ "${UPSTREAM_TAG}" != "${TAG}" ]]; then
+            echo "::error::${TAG} is not a published stable upstream release."
+            exit 1
+          fi
 
           SHOULD_BUILD=true
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
