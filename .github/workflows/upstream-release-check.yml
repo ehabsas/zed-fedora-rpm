@@ -69,12 +69,49 @@ jobs:
             exit 0
           fi
 
-          open_release_prs="$(
-            gh pr list --state open --base main --json headRefName \
-              --jq '[.[] | select(.headRefName | startswith("automation/upstream-zed-"))] | length'
+          existing_pr="$(
+            gh pr list --state open --base main --json headRefName,number,url \
+              --jq '[.[] | select(.headRefName | startswith("automation/upstream-zed-"))] | first // empty'
           )"
-          if [[ "${open_release_prs}" -gt 0 ]]; then
-            echo "An upstream-release PR is already open; waiting for its COPR result and merge."
+          if [[ -n "${existing_pr}" ]]; then
+            branch="$(jq -r '.headRefName' <<< "${existing_pr}")"
+            pr_number="$(jq -r '.number' <<< "${existing_pr}")"
+            pr_url="$(jq -r '.url' <<< "${existing_pr}")"
+            echo "Found existing upstream draft PR #${pr_number}: ${pr_url}"
+            echo "Checking the latest COPR pipeline run for branch ${branch}."
+
+            latest_run="$(
+              gh run list --workflow copr-build.yml --branch "${branch}" --limit 1 \
+                --json status,conclusion,databaseId --jq '.[0] // empty'
+            )"
+
+            if [[ -z "${latest_run}" ]]; then
+              echo "No COPR pipeline run exists for this PR; dispatching it now."
+              gh workflow run copr-build.yml --ref "${branch}"
+            else
+              run_status="$(jq -r '.status // empty' <<< "${latest_run}")"
+              run_conclusion="$(jq -r '.conclusion // empty' <<< "${latest_run}")"
+              run_id="$(jq -r '.databaseId // empty' <<< "${latest_run}")"
+              echo "Latest COPR run: #${run_id} (status=${run_status}, conclusion=${run_conclusion:-pending})"
+
+              case "${run_status}" in
+                queued|in_progress|requested|waiting|pending)
+                  echo "A COPR pipeline is already active; leaving it running."
+                  ;;
+                completed)
+                  if [[ "${run_conclusion}" == "success" ]]; then
+                    echo "The latest COPR pipeline succeeded; no duplicate build is needed."
+                  else
+                    echo "The latest COPR pipeline did not succeed; dispatching a retry."
+                    gh workflow run copr-build.yml --ref "${branch}"
+                  fi
+                  ;;
+                *)
+                  echo "::error::Unexpected COPR workflow run status: ${run_status:-<empty>}"
+                  exit 1
+                  ;;
+              esac
+            fi
             exit 0
           fi
 
