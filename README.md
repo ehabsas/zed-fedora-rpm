@@ -23,7 +23,7 @@ Run **Fully automated Zed RPM release** once from GitHub Actions, or let its six
 4. Validate all four binary RPMs, both SRPMs, SPEC, changelog, and upstream source archive. Generate and verify global SHA256 checksums.
 5. Publish the GitHub Release immediately after successful local builds. COPR is not a prerequisite for GitHub publication.
 6. Commit the generated `zed.spec` to `main`, with a guard against overwriting concurrent SPEC changes.
-7. Only after GitHub publication succeeds, invoke **Publish existing Zed GitHub Release to COPR**. It downloads the already-published SRPMs, submits x86_64 and aarch64 builds, monitors all four chroots, and downloads a non-empty RPM from each successful chroot for verification.
+7. Only after GitHub publication succeeds, invoke **Publish existing Zed GitHub Release to COPR**. It downloads the already-published SRPMs, submits x86_64 and aarch64 builds, monitors all four chroots through the COPR API, then verifies each package in the COPR built-packages API and public repository metadata and confirms the published RPM URL is downloadable.
 
 If COPR fails, the GitHub Release and its assets remain published. Retry COPR using **Actions → Publish existing Zed GitHub Release to COPR → Run workflow** and enter the existing version. This downloads the published SRPMs and does not rebuild Zed or recreate its GitHub Release.
 
