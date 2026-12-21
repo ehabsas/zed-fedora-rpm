@@ -21,7 +21,7 @@ jobs:
 
       - name: Validate changelog generator and regression tests
         run: |
-          python3 -m py_compile scripts/generate-rpm-changelog.py tests/test_changelog.py
+          python3 -m py_compile scripts/generate-rpm-changelog.py scripts/wait-for-copr-builds.py tests/test_changelog.py
           python3 -m unittest discover -s tests -v
 
       - name: Validate SPEC structure
