@@ -43,6 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+        shell: bash
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
@@ -110,12 +111,12 @@ jobs:
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
-          python3 scripts/wait-for-copr-builds.py \\
-            --x86-build "${X86_BUILD_ID}" \\
-            --arm-build "${ARM_BUILD_ID}" \\
-            --version "${VERSION}" \\
-            --copr-owner ehabsas \\
-            --copr-project zed \\
-            --timeout 21000 \\
-            --interval 30 \\
+          python3 scripts/wait-for-copr-builds.py \
+            --x86-build "${X86_BUILD_ID}" \
+            --arm-build "${ARM_BUILD_ID}" \
+            --version "${VERSION}" \
+            --copr-owner ehabsas \
+            --copr-project zed \
+            --timeout 21000 \
+            --interval 30 \
             --publish-timeout 1200
