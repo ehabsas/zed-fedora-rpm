@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 360
     steps:
       - name: Install build, verification, and release tools
-        run: dnf -y install copr-cli gh jq rpm-build rpmautospec rpmdevtools git curl
+        run: dnf -y install copr-cli gh jq rpm-build rpmdevtools git curl
 
       - name: Configure COPR credentials
         env:
