@@ -290,13 +290,17 @@ jobs:
               exit 1
             }
           done
-          printf 'Zed version: %s\n' "${VERSION}" > BUILDINFO
-          printf 'Source: https://github.com/zed-industries/zed/releases/tag/v%s\n' "${VERSION}" >> BUILDINFO
-          printf 'Targets: Fedora 44/45 x86_64/aarch64\n' >> BUILDINFO
-          printf 'Build model: Zed built from source in Fedora containers on native architecture runners\n' >> BUILDINFO
-          printf 'COPR: submitted and monitored independently after GitHub Release publication\n' >> BUILDINFO
+          {
+            printf 'Zed version: %s\n' "${VERSION}"
+            printf 'Source: https://github.com/zed-industries/zed/releases/tag/v%s\n' "${VERSION}"
+            printf 'Targets: Fedora 44/45 x86_64/aarch64\n'
+            printf 'Build model: Zed built from source in Fedora containers on native architecture runners\n'
+            printf 'COPR: submitted and monitored independently after GitHub Release publication\n'
+          } > BUILDINFO
           curl -fL --retry 3 "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" -o "zed-v${VERSION}.tar.gz"
-          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
+          CHECKSUM_FILE="${RUNNER_TEMP}/zed-SHA256SUMS"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > "${CHECKSUM_FILE}"
+          mv "${CHECKSUM_FILE}" SHA256SUMS
           sha256sum --check SHA256SUMS
 
       - name: Publish or update GitHub Release
