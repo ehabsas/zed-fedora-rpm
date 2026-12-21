@@ -102,7 +102,7 @@ def main():
         raise SystemExit(f"Could not find changelog baseline v{args.base_version}; refusing incomplete changelog")
 
     releases.sort(key=lambda item: item[0])
-    if not releases or releases[-1][0] != target:
+    if base < target and (not releases or releases[-1][0] != target):
         raise SystemExit("The upstream release range is incomplete; refusing to write the SPEC")
 
     today = dt.datetime.now(dt.timezone.utc).strftime("%a %b %d %Y")
