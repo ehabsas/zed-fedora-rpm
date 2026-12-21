@@ -49,7 +49,7 @@ jobs:
             echo "::error::commit_sha must be a full 40-character commit SHA."
             exit 1
           fi
-          dnf -y install copr-cli jq rpm-build rpmautospec rpmdevtools git curl
+          dnf -y install copr-cli jq rpm-build rpmautospec rpmdevtools git curl gh
 
       - name: Configure COPR credentials
         env:
@@ -235,6 +235,7 @@ jobs:
           source_url="https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz"
           curl -fL --retry 3 "${source_url}" -o "${topdir}/SOURCES/v${VERSION}.tar.gz"
           cp zed.spec "${topdir}/SPECS/zed.spec"
+          cp "${topdir}/SOURCES/v${VERSION}.tar.gz" ./
 
           # Run rpmbuild from the checked-out Git tree so rpmautospec can
           # derive the changelog from the exact packaging commit.
@@ -267,7 +268,7 @@ jobs:
             printf 'Verification: all four COPR chroots succeeded; published RPMs were downloaded and checked.\n'
           } > BUILDINFO
 
-          sha256sum zed.spec ./*.src.rpm CHANGELOG BUILDINFO > SHA256SUMS
+          sha256sum zed.spec "v${VERSION}.tar.gz" ./*.src.rpm CHANGELOG BUILDINFO > SHA256SUMS
           tag="v${VERSION}"
           release_notes="${workdir}/RELEASE_NOTES.md"
           cat > "${release_notes}" <<EOF
@@ -283,6 +284,7 @@ jobs:
           Assets:
           - `zed.spec`: RPM packaging recipe
           - `*.src.rpm`: Source RPM generated from the exact packaging commit
+          - `v${VERSION}.tar.gz`: Upstream source archive
           - `CHANGELOG`: RPM changelog embedded in the SRPM
           - `BUILDINFO`: build provenance and verification summary
           - `SHA256SUMS`: SHA-256 checksums for all release files
@@ -294,6 +296,6 @@ jobs:
             gh release create "${tag}" --target "${COMMIT_SHA}" --title "Zed ${VERSION} for Fedora" --notes-file "${release_notes}"
           fi
 
-          gh release upload "${tag}" zed.spec ./*.src.rpm CHANGELOG BUILDINFO SHA256SUMS --clobber
+          gh release upload "${tag}" zed.spec "v${VERSION}.tar.gz" ./*.src.rpm CHANGELOG BUILDINFO SHA256SUMS --clobber
           gh release view "${tag}" --json url,tagName,assets --jq '"Published release: " + .url + "\\nAssets: " + ([.assets[].name] | join(", "))'
           printf '\n**GitHub source release published:** https://github.com/%s/releases/tag/%s\n' "${GH_REPO}" "${tag}" >> "${GITHUB_STEP_SUMMARY}"
