@@ -37,7 +37,7 @@ jobs:
           ref: main
 
       - name: Install COPR client and verification tools
-        run: dnf -y install copr-cli jq curl gh
+        run: dnf -y install copr-cli gh python3-zstandard
 
       - name: Download SRPMs from the published GitHub Release
         env:
@@ -101,7 +101,7 @@ jobs:
             echo "- aarch64: [#${ARM_ID}](https://copr.fedorainfracloud.org/coprs/build/${ARM_ID}/)"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Monitor all four chroots and verify published RPMs
+      - name: Monitor COPR chroots and verify public RPM publication
         env:
           VERSION: ${{ inputs.version }}
           X86_BUILD_ID: ${{ steps.submit.outputs.x86_build_id }}
@@ -110,84 +110,12 @@ jobs:
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
-          [[ "${X86_BUILD_ID}" =~ ^[0-9]+$ && "${ARM_BUILD_ID}" =~ ^[0-9]+$ ]]
-          expected=(
-            "fedora-44-x86_64:${X86_BUILD_ID}"
-            "fedora-45-x86_64:${X86_BUILD_ID}"
-            "fedora-44-aarch64:${ARM_BUILD_ID}"
-            "fedora-45-aarch64:${ARM_BUILD_ID}"
-          )
-          deadline=$((SECONDS + 21000))
-          monitor_file="${RUNNER_TEMP}/copr-monitor.json"
-          matching_file="${RUNNER_TEMP}/copr-matching.json"
-          while true; do
-            copr-cli monitor ehabsas/zed \
-              --fields name,chroot,build_id,state,url_build,url_build_log,url_backend_log \
-              --output-format json > "${monitor_file}"
-            jq -s 'flatten' "${monitor_file}" > "${matching_file}"
-            all_succeeded=true
-            terminal_failure=false
-            for item in "${expected[@]}"; do
-              chroot="${item%%:*}"
-              build_id="${item##*:}"
-              row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" '[.[] | select((.chroot == $chroot) and ((.build_id | tostring) == $id))] | first // empty' "${matching_file}")"
-              state="missing"
-              [[ -z "${row}" ]] || state="$(jq -r '.state // "unknown"' <<< "${row}")"
-              echo "${chroot} (build ${build_id}): ${state}"
-              [[ "${state}" == "succeeded" ]] || all_succeeded=false
-              case "${state,,}" in failed|canceled|cancelled|skipped|error) terminal_failure=true ;; esac
-            done
-            if [[ "${terminal_failure}" == true ]]; then
-              echo "::error::At least one COPR chroot failed."
-              break
-            fi
-            [[ "${all_succeeded}" != true ]] || break
-            if (( SECONDS >= deadline )); then
-              echo "::error::Timed out waiting for COPR builds."
-              exit 1
-            fi
-            sleep 60
-          done
-
-          {
-            echo
-            echo "### Per-chroot COPR result"
-            echo "| Chroot | Build ID | State | Build log | Backend log |"
-            echo "|---|---:|---|---|---|"
-          } >> "${GITHUB_STEP_SUMMARY}"
-          for item in "${expected[@]}"; do
-            chroot="${item%%:*}"
-            build_id="${item##*:}"
-            row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" '[.[] | select((.chroot == $chroot) and ((.build_id | tostring) == $id))] | first // empty' "${matching_file}")"
-            state="missing"; build_log=""; backend_log=""
-            if [[ -n "${row}" ]]; then
-              state="$(jq -r '.state // "unknown"' <<< "${row}")"
-              build_log="$(jq -r '.url_build_log // empty' <<< "${row}")"
-              backend_log="$(jq -r '.url_backend_log // empty' <<< "${row}")"
-            fi
-            printf '| %s | %s | **%s** | %s | %s |\n' "${chroot}" "${build_id}" "${state}" \
-              "${build_log:+[log](${build_log})}" "${backend_log:+[log](${backend_log})}" >> "${GITHUB_STEP_SUMMARY}"
-          done
-          if [[ "${terminal_failure}" == true || "${all_succeeded}" != true ]]; then
-            echo "::error::COPR did not succeed in all required chroots."
-            exit 1
-          fi
-
-          for item in "${expected[@]}"; do
-            chroot="${item%%:*}"
-            build_id="${item##*:}"
-            arch="${chroot##*_}"
-            dir="$(mktemp -d "${RUNNER_TEMP}/copr-${chroot}.XXXXXX")"
-            copr-cli download-build "${build_id}" --chroot "${chroot}" --rpms --dest "${dir}"
-            rpm_file="$(find "${dir}" -type f -name "zed-${VERSION}-1*.${arch}.rpm" -size +0c -print -quit)"
-            if [[ -z "${rpm_file}" ]]; then
-              rpm_file="$(find "${dir}" -type f -name "zed-${VERSION}-1*.${arch}.rpm" -size +0c -print -quit)"
-            fi
-            [[ -n "${rpm_file}" ]] || {
-              echo "::error::No published Zed RPM found for ${chroot}"
-              find "${dir}" -type f -print
-              exit 1
-            }
-            printf -- '- Verified %s: %s\n' "${chroot}" "$(basename "${rpm_file}")" >> "${GITHUB_STEP_SUMMARY}"
-            rm -rf "${dir}"
-          done
+          python3 scripts/wait-for-copr-builds.py \\
+            --x86-build "${X86_BUILD_ID}" \\
+            --arm-build "${ARM_BUILD_ID}" \\
+            --version "${VERSION}" \\
+            --copr-owner ehabsas \\
+            --copr-project zed \\
+            --timeout 21000 \\
+            --interval 30 \\
+            --publish-timeout 1200
