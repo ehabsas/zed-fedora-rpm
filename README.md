@@ -52,6 +52,17 @@ The COPR submission and verification stages are separate GitHub Actions workflow
 
 A release is considered available only after all four chroots succeed and the RPM artifacts are verified.
 
+After successful verification, the workflow creates or updates a GitHub Release tagged `vVERSION` and uploads source-oriented release assets only (not binary RPMs):
+
+- `zed.spec` — Fedora packaging recipe.
+- `zed-VERSION.src.rpm` — source RPM generated from the exact packaging commit.
+- `vVERSION.tar.gz` — matching upstream source archive.
+- `CHANGELOG` — changelog embedded in the source RPM.
+- `BUILDINFO` — COPR build ID, source commit, and verified chroots.
+- `SHA256SUMS` — SHA-256 checksums for the release files.
+
+The binary RPMs remain hosted by COPR. GitHub Release publication runs only after all four chroots pass and their published RPMs have been downloaded and checked.
+
 ## License
 
 Packaging files in this repository are provided under the MIT License. Zed itself remains subject to its upstream license.
