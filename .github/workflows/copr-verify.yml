@@ -7,9 +7,17 @@ on:
         description: Numeric COPR build ID to monitor and verify
         type: string
         required: true
+      version:
+        description: Zed package version for the GitHub Release
+        type: string
+        required: true
+      commit_sha:
+        description: Exact packaging repository commit used for the build
+        type: string
+        required: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: copr-verify-zed-${{ inputs.build_id }}
@@ -26,12 +34,22 @@ jobs:
       - name: Validate input and install verification tools
         env:
           BUILD_ID: ${{ inputs.build_id }}
+          VERSION: ${{ inputs.version }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
         run: |
           if [[ ! "${BUILD_ID}" =~ ^[0-9]+$ ]]; then
             echo "::error::build_id must be a numeric COPR build ID."
             exit 1
           fi
-          dnf -y install copr-cli jq
+          if [[ ! "${VERSION}" =~ ^[0-9]+([.][0-9]+)*([+._-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid package version."
+            exit 1
+          fi
+          if [[ ! "${COMMIT_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit_sha must be a full 40-character commit SHA."
+            exit 1
+          fi
+          dnf -y install copr-cli jq rpm-build rpmautospec rpmdevtools git curl
 
       - name: Configure COPR credentials
         env:
@@ -184,4 +202,91 @@ jobs:
           done
 
           printf '\n**PASS: all four chroots succeeded and RPM artifacts were downloaded.**\n' \
-            >> "${GITHUB_STEP_SUMMARY}"
+            >> "${GITHUB_STEP_SUMMARY"
+
+      - name: Create source release assets
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+          VERSION: ${{ inputs.version }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          workdir="${RUNNER_TEMP}/zed-release"
+          topdir="${workdir}/rpmbuild"
+          mkdir -p "${workdir}" "${topdir}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+          cd "${workdir}"
+
+          git clone --quiet https://github.com/${GH_REPO}.git packaging
+          git -C packaging checkout --quiet "${COMMIT_SHA}"
+          cp packaging/zed.spec ./zed.spec
+
+          spec_version="$(awk '/^Version:[[:space:]]*/ { print $2; exit }' zed.spec)"
+          if [[ "${spec_version}" != "${VERSION}" ]]; then
+            echo "::error::Version mismatch: workflow=${VERSION}, spec=${spec_version}."
+            exit 1
+          fi
+
+          # Fetch the exact upstream source referenced by Source0, then create
+          # a source RPM from the same packaging commit used by COPR.
+          spectool -g -R zed.spec
+          rpmbuild -bs --define "_topdir ${topdir}" zed.spec
+
+          srpm="$(find "${topdir}/SRPMS" -maxdepth 1 -type f -name 'zed-*.src.rpm' -size +0c -print -quit)"
+          if [[ -z "${srpm}" ]]; then
+            echo "::error::SRPM generation did not produce a non-empty source RPM."
+            exit 1
+          fi
+          cp "${srpm}" ./ 
+
+          rpm -qp --changelog "${srpm}" > CHANGELOG
+          if [[ ! -s CHANGELOG ]]; then
+            echo "::error::Generated RPM changelog is empty."
+            exit 1
+          fi
+
+          {
+            printf 'Package: zed\n'
+            printf 'Version: %s\n' "${VERSION}"
+            printf 'COPR project: ehabsas/zed\n'
+            printf 'COPR build ID: %s\n' "${BUILD_ID}"
+            printf 'COPR build URL: https://copr.fedorainfracloud.org/coprs/build/%s\n' "${BUILD_ID}"
+            printf 'Packaging commit: %s\n' "${COMMIT_SHA}"
+            printf 'Source repository: https://github.com/%s\n' "${GH_REPO}"
+            printf 'Required chroots: fedora-44-x86_64, fedora-44-aarch64, fedora-45-x86_64, fedora-45-aarch64\n'
+            printf 'Verification: all four COPR chroots succeeded; published RPMs were downloaded and checked.\n'
+          } > BUILDINFO
+
+          sha256sum zed.spec ./*.src.rpm CHANGELOG BUILDINFO > SHA256SUMS
+          tag="v${VERSION}"
+          release_notes="${workdir}/RELEASE_NOTES.md"
+          cat > "${release_notes}" <<EOF
+          ## Zed ${VERSION} — Fedora source release
+
+          This release contains the packaging source and reproducibility metadata.
+          Binary RPM packages are published separately in the [ehabsas/zed COPR repository](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/).
+
+          - COPR build: [#${BUILD_ID}](https://copr.fedorainfracloud.org/coprs/build/${BUILD_ID})
+          - Packaging commit: ${COMMIT_SHA}
+          - Verified chroots: Fedora 44/45 on x86_64 and aarch64
+
+          Assets:
+          - `zed.spec`: RPM packaging recipe
+          - `*.src.rpm`: Source RPM generated from the exact packaging commit
+          - `CHANGELOG`: RPM changelog embedded in the SRPM
+          - `BUILDINFO`: build provenance and verification summary
+          - `SHA256SUMS`: SHA-256 checksums for all release files
+          EOF
+
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release edit "${tag}" --title "Zed ${VERSION} for Fedora" --notes-file "${release_notes}"
+          else
+            gh release create "${tag}" --target "${COMMIT_SHA}" --title "Zed ${VERSION} for Fedora" --notes-file "${release_notes}"
+          fi
+
+          gh release upload "${tag}" zed.spec ./*.src.rpm CHANGELOG BUILDINFO SHA256SUMS --clobber
+          gh release view "${tag}" --json url,tagName,assets --jq '"Published release: " + .url + "\\nAssets: " + ([.assets[].name] | join(", "))'
+          printf '\n**GitHub source release published:** https://github.com/%s/releases/tag/%s\n' "${GH_REPO}" "${tag}" >> "${GITHUB_STEP_SUMMARY}"
