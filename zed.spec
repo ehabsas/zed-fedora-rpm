@@ -2,7 +2,8 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        1%{?dist}
+Release:        2%{?dist}
+Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
@@ -118,6 +119,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Mon Dec 21 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-2
+- Add Fedora packager identity and rebuild the package.
+
 * Mon Dec 21 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-1
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
