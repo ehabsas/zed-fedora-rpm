@@ -5,8 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import generate_rpm_changelog as generator
+import importlib.util
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "generate-rpm-changelog.py"
+SPEC = importlib.util.spec_from_file_location("generate_rpm_changelog", SCRIPT)
+generator = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(generator)
 
 
 class ChangelogGeneratorTests(unittest.TestCase):
