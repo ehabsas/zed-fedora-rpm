@@ -165,7 +165,7 @@ jobs:
               build_log="$(jq -r '.url_build_log // empty' <<< "${row}")"
               backend_log="$(jq -r '.url_backend_log // empty' <<< "${row}")"
             fi
-            printf '| `%s` | %s | **%s** | %s | %s |\n' "${chroot}" "${build_id}" "${state}" \
+            printf '| %s | %s | **%s** | %s | %s |\n' "${chroot}" "${build_id}" "${state}" \
               "${build_log:+[log](${build_log})}" "${backend_log:+[log](${backend_log})}" >> "${GITHUB_STEP_SUMMARY}"
           done
           if [[ "${terminal_failure}" == true || "${all_succeeded}" != true ]]; then
@@ -188,6 +188,6 @@ jobs:
               find "${dir}" -type f -print
               exit 1
             }
-            printf -- '- Verified %s: `%s`\n' "${chroot}" "$(basename "${rpm_file}")" >> "${GITHUB_STEP_SUMMARY}"
+            printf -- '- Verified %s: %s\n' "${chroot}" "$(basename "${rpm_file}")" >> "${GITHUB_STEP_SUMMARY}"
             rm -rf "${dir}"
           done
