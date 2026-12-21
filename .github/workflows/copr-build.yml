@@ -1,4 +1,4 @@
-name: COPR build
+name: Zed Fedora release pipeline
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: fedora:45
-    timeout-minutes: 30
+    timeout-minutes: 360
     steps:
       - name: Install build, verification, and release tools
         run: dnf -y install copr-cli gh jq rpm-build rpmautospec rpmdevtools git curl
@@ -81,7 +81,7 @@ jobs:
             printf '## COPR build submitted\n\n'
             printf -- '- Commit: `%s`\n' "${COMMIT_SHA}"
             printf -- '- Build: [#%s](%s)\n' "${build_id}" "${build_url}"
-            printf -- '- Verification: %s\n' "${{ inputs.verify && 'scheduled as a separate workflow' || 'not requested' }}"
+            printf -- '- Next: automatic COPR monitoring, artifact verification, and GitHub source release.\n'
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Monitor COPR, verify all chroots, and publish GitHub source release
