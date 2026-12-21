@@ -42,8 +42,6 @@ For more information about the COPR project, visit [ehabsas/zed on Fedora COPR](
 - Use RPM-native changelog generation with rpmautospec.
 - Publish successful builds to the `ehabsas/zed` COPR project.
 
-## Build and verification workflows
-
 ## Single release pipeline
 
 Run **Zed Fedora release pipeline** once from the GitHub Actions tab. It runs every stage sequentially without requiring additional manual workflow runs:
@@ -57,17 +55,6 @@ Run **Zed Fedora release pipeline** once from the GitHub Actions tab. It runs ev
 The upstream release checker also dispatches this same pipeline automatically when it opens a draft update PR for a newer stable Zed release. Binary RPMs remain hosted by COPR; GitHub Releases contain source and provenance assets only.
 
 A release is considered complete only after all four chroots succeed and all source assets are published.
-
-After successful verification, the workflow creates or updates a GitHub Release tagged `vVERSION` and uploads source-oriented release assets only (not binary RPMs):
-
-- `zed.spec` — Fedora packaging recipe.
-- `zed-VERSION.src.rpm` — source RPM generated from the exact packaging commit.
-- `vVERSION.tar.gz` — matching upstream source archive.
-- `CHANGELOG` — changelog embedded in the source RPM.
-- `BUILDINFO` — COPR build ID, source commit, and verified chroots.
-- `SHA256SUMS` — SHA-256 checksums for the release files.
-
-The binary RPMs remain hosted by COPR. GitHub Release publication runs only after all four chroots pass and their published RPMs have been downloaded and checked.
 
 ## License
 
