@@ -2,7 +2,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        %autorelease
+Release:        1
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
@@ -38,7 +38,6 @@ BuildRequires:  perl-FindBin
 BuildRequires:  perl-IPC-Cmd
 BuildRequires:  pipewire-devel
 BuildRequires:  pkgconf-pkg-config
-BuildRequires:  rpmautospec
 BuildRequires:  sqlite-devel
 BuildRequires:  tar
 BuildRequires:  vulkan-loader-devel
@@ -119,4 +118,4 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
-%autochangelog
+- Initial baseline: upstream notes will be added by the automated release checker.
