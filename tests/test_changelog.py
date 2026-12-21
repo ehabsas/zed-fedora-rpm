@@ -1,3 +1,4 @@
+import os
 import sys
 import tempfile
 import unittest
@@ -39,10 +40,9 @@ class ChangelogGeneratorTests(unittest.TestCase):
             ]
             with patch.object(sys, "argv", argv), patch.object(
                 generator, "github_json", return_value=rows
-            ), patch("os.getcwd", return_value=directory):
+            ):
                 previous = Path.cwd()
                 try:
-                    import os
                     os.chdir(directory)
                     generator.main()
                 finally:
