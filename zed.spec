@@ -118,3 +118,5 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Mon Dec 21 2026 Ehab El-Gedawy <ehabsas@users.noreply.github.com> - 1.33.0-1
+- Establish the initial Fedora RPM packaging changelog baseline.
