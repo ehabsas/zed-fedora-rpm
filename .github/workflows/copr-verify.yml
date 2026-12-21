@@ -232,16 +232,23 @@ jobs:
 
           # Fetch the exact upstream source referenced by Source0, then create
           # a source RPM from the same packaging commit used by COPR.
-          spectool -g -R zed.spec
-          rpmbuild -bs --define "_topdir ${topdir}" zed.spec
+          source_url="https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz"
+          curl -fL --retry 3 "${source_url}" -o "${topdir}/SOURCES/v${VERSION}.tar.gz"
+          cp zed.spec "${topdir}/SPECS/zed.spec"
+
+          # Run rpmbuild from the checked-out Git tree so rpmautospec can
+          # derive the changelog from the exact packaging commit.
+          cd packaging
+          rpmbuild -bs --define "_topdir ${topdir}" "${topdir}/SPECS/zed.spec"
 
           srpm="$(find "${topdir}/SRPMS" -maxdepth 1 -type f -name 'zed-*.src.rpm' -size +0c -print -quit)"
           if [[ -z "${srpm}" ]]; then
             echo "::error::SRPM generation did not produce a non-empty source RPM."
             exit 1
           fi
-          cp "${srpm}" ./ 
+          cp "${srpm}" "${workdir}/"
 
+          cd "${workdir}"
           rpm -qp --changelog "${srpm}" > CHANGELOG
           if [[ ! -s CHANGELOG ]]; then
             echo "::error::Generated RPM changelog is empty."
