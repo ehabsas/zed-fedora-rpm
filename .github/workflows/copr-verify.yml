@@ -74,7 +74,7 @@ jobs:
             fi
 
             jq -s --arg build_id "${BUILD_ID}" \
-              '[.[] | select((.build_id | tostring) == $build_id)]' \
+              'flatten | map(select(type == "object" and ((.build_id | tostring) == $build_id)))' \
               "${monitor_file}" > "${matching_file}"
 
             all_succeeded=true
