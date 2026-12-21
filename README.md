@@ -1,61 +1,59 @@
 # Zed for Fedora
 
-Native Fedora RPM packaging for [Zed](https://zed.dev), built from source.
+Native Fedora RPM packaging for [Zed](https://zed.dev), built from upstream source.
 
-This repository maintains the RPM spec and automated COPR build integration for Fedora 44 and Fedora 45 on x86_64 and aarch64.
+This repository builds Fedora 44 and Fedora 45 packages for x86_64 and aarch64, and publishes binary RPMs to the `ehabsas/zed` COPR project.
 
 ## Install from COPR
 
-The `ehabsas/zed` COPR repository provides native Fedora RPM packages for supported Fedora releases and architectures.
-
-1. Enable the COPR repository:
-
-   ```bash
-   sudo dnf copr enable ehabsas/zed
-   ```
-
-2. Install Zed:
-
-   ```bash
-   sudo dnf install zed
-   ```
-
-To update Zed when a newer package is published, use:
-
 ```bash
-sudo dnf upgrade --refresh zed
+sudo dnf copr enable ehabsas/zed
+sudo dnf install zed
 ```
 
-To remove Zed:
+Project: https://copr.fedorainfracloud.org/coprs/ehabsas/zed/
 
-```bash
-sudo dnf remove zed
-```
+## Fully automated release pipeline
 
-For more information about the COPR project, visit [ehabsas/zed on Fedora COPR](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/).
+Run **Fully automated Zed RPM release** once from GitHub Actions, or let its six-hour schedule detect upstream stable releases.
 
-## Packaging goals
+1. Resolve the latest stable release from the official `zed-industries/zed` GitHub Releases API. A version with an existing packaging GitHub Release is skipped; use the explicit **force** option only when a rebuild is intended.
+2. Generate the RPM `%changelog` from actual upstream GitHub release notes since the last packaging release. The Fedora packaging entry is added separately, and previous SPEC changelog entries are preserved.
+3. Build Zed from source in Fedora 44 and 45 environments on native x86_64 and aarch64 GitHub runners. Fedora 44 builds also produce architecture-specific SRPMs for COPR.
+4. Validate all four binary RPMs, both SRPMs, SPEC, changelog, and upstream source archive. Generate and verify global SHA256 checksums.
+5. Publish the GitHub Release immediately after successful local builds. COPR is not a prerequisite for GitHub publication.
+6. Commit the generated `zed.spec` to `main`, with a guard against overwriting concurrent SPEC changes.
+7. Only after GitHub publication succeeds, invoke **Publish existing Zed GitHub Release to COPR**. It downloads the already-published SRPMs, submits x86_64 and aarch64 builds, monitors all four chroots through the COPR API, then verifies each package in the COPR built-packages API and public repository metadata and confirms the published RPM URL is downloadable.
 
-- Build Zed from the upstream source release.
-- Install the editor and CLI in system locations managed by RPM.
-- Disable the upstream self-update mechanism; updates are delivered through DNF.
-- Include upstream stable release notes since the last successfully published package in the RPM changelog.
-- Add a Fedora packaging/build entry under Ehab El-Gedawy's name for every upstream update.
-- Publish successful builds to the `ehabsas/zed` COPR project.
+If COPR fails, the GitHub Release and its assets remain published. Retry COPR using **Actions → Publish existing Zed GitHub Release to COPR → Run workflow** and enter the existing version. This downloads the published SRPMs and does not rebuild Zed or recreate its GitHub Release.
 
-## Single release pipeline
+A release that already exists is never rebuilt implicitly, even if a previous COPR attempt failed. If an existing release is missing an SRPM, the COPR retry reports the missing asset rather than silently rebuilding.
 
-Run **Zed Fedora release pipeline** once from the GitHub Actions tab. It runs every stage sequentially without requiring additional manual workflow runs:
+## Upstream changelog
 
-1. Submit the current packaging commit to COPR for Fedora 44/45 on x86_64/aarch64.
-2. Poll the COPR build until all four chroots reach terminal states; fail immediately if any chroot fails.
-3. Download and verify the published RPM artifact from each chroot.
-4. Generate the source RPM and release metadata from the exact packaging commit.
-5. Create or update the versioned GitHub Release with `zed.spec`, the upstream source archive, SRPM, the complete RPM `CHANGELOG`, `BUILDINFO`, and `SHA256SUMS`.
+`scripts/generate-rpm-changelog.py` reads the official GitHub Releases API. It validates the target stable tag and the previous packaging baseline, includes every stable upstream release in the intervening range, and refuses to write an incomplete changelog. No blog posts or static release summaries are used.
 
-The upstream release checker also dispatches this same pipeline automatically when it opens a draft update PR for a newer stable Zed release. Binary RPMs remain hosted by COPR; GitHub Releases contain source and provenance assets only.
+## COPR setup
 
-The RPM changelog is generated in `zed.spec` by the upstream checker. Its baseline is the latest versioned GitHub Release in this packaging repository (published only after a successful four-chroot build); the first run falls back to the current spec version. It includes every intervening upstream stable release note and a top Fedora packaging/build entry. A release is considered complete only after all four chroots succeed and all source assets are published.
+The COPR project must have these chroots enabled:
+
+- `fedora-44-x86_64`
+- `fedora-45-x86_64`
+- `fedora-44-aarch64`
+- `fedora-45-aarch64`
+
+Configure the existing GitHub Actions repository secret:
+
+- `COPR_CONFIG` — complete copr-cli configuration file content.
+
+Never commit COPR credentials.
+
+## Packaging behavior
+
+- Zed is built from source using the upstream release archive and the repository's RPM SPEC.
+- The package disables upstream self-updating; updates are delivered through DNF.
+- Binary RPMs are published by COPR. GitHub Releases contain verified RPM/SRPM and source/provenance assets.
+- RPM signing is not configured.
 
 ## License
 

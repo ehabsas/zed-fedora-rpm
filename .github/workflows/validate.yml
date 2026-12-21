@@ -1,0 +1,34 @@
+name: Validate release automation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - automation/**
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate GitHub Actions workflows
+        uses: rhysd/actionlint@v1.7.7
+
+      - name: Validate changelog generator and regression tests
+        run: |
+          python3 -m py_compile scripts/generate-rpm-changelog.py scripts/wait-for-copr-builds.py tests/test_changelog.py
+          python3 -m unittest discover -s tests -v
+
+      - name: Validate SPEC structure
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(grep -c '^%changelog$' zed.spec)" -eq 1
+          grep -q '^Name:[[:space:]]*zed$' zed.spec
+          grep -q '^ExclusiveArch:[[:space:]]*x86_64 aarch64$' zed.spec
+          grep -Eq '^Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+$' zed.spec

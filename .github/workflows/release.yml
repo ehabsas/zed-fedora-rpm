@@ -1,0 +1,363 @@
+name: Fully automated Zed RPM release
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Zed version (empty = latest stable upstream release)"
+        required: false
+        type: string
+      force:
+        description: "Rebuild even when this version already has a GitHub Release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zed-rpm-release
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve upstream release and avoid duplicate builds
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      should_build: ${{ steps.resolve.outputs.should_build }}
+      base_sha: ${{ steps.resolve.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve stable upstream version and idempotency
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ -n "${INPUT_VERSION}" ]]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            TAG="$(gh api repos/zed-industries/zed/releases/latest --jq '.tag_name')"
+            [[ "${TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || {
+              echo "::error::Unexpected upstream Zed release tag: ${TAG:-<empty>}"
+              exit 1
+            }
+            VERSION="${BASH_REMATCH[1]}"
+          fi
+          [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Invalid Zed version: ${VERSION}"
+            exit 1
+          }
+          TAG="v${VERSION}"
+          UPSTREAM_TAG="$(gh api "repos/zed-industries/zed/releases/tags/${TAG}" --jq 'select(.draft == false and .prerelease == false) | .tag_name')" || {
+            echo "::error::Upstream release ${TAG} could not be retrieved."
+            exit 1
+          }
+          if [[ "${UPSTREAM_TAG}" != "${TAG}" ]]; then
+            echo "::error::${TAG} is not a published stable upstream release."
+            exit 1
+          fi
+
+          SHOULD_BUILD=true
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            if [[ "${FORCE}" != "true" ]]; then
+              SHOULD_BUILD=false
+              echo "GitHub Release ${TAG} already exists; skipping build and COPR submission."
+            fi
+          fi
+
+          CURRENT="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          if [[ ! "${CURRENT}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not parse current zed.spec Version."
+            exit 1
+          fi
+          if [[ "$(printf '%s\n%s\n' "${CURRENT}" "${VERSION}" | sort -V | tail -n1)" != "${VERSION}" ]]; then
+            echo "::error::Refusing to package older Zed ${VERSION}; current SPEC is ${CURRENT}."
+            exit 1
+          fi
+
+          {
+            echo "version=${VERSION}"
+            echo "tag=${TAG}"
+            echo "should_build=${SHOULD_BUILD}"
+            echo "base_sha=$(git rev-parse HEAD)"
+          } >> "${GITHUB_OUTPUT}"
+
+  prepare:
+    name: Generate and validate upstream changelog and SPEC
+    needs: resolve
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Resolve changelog baseline from the last packaging release
+        id: baseline
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          LAST_TAG="$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName,isDraft,isPrerelease \
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | first // empty')"
+          if [[ -n "${LAST_TAG}" ]]; then
+            BASE_VERSION="${LAST_TAG#v}"
+          else
+            BASE_VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          fi
+          [[ "${BASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=${BASE_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Changelog baseline: ${BASE_VERSION}; target: ${VERSION}"
+
+      - name: Generate upstream-derived changelog and SPEC
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          BASE_VERSION: ${{ steps.baseline.outputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/generate-rpm-changelog.py \
+            --version "${VERSION}" \
+            --base-version "${BASE_VERSION}" \
+            --spec zed.spec \
+            --output zed.spec.generated \
+            --token "${GITHUB_TOKEN}"
+          mv zed.spec.generated zed.spec
+          grep -q "^Version:[[:space:]]*${VERSION}$" zed.spec
+          grep -q " - ${VERSION}-1$" zed.spec
+          test -s "changelog-${VERSION}.txt"
+          git diff --check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zed-generated-spec
+          path: |
+            zed.spec
+            changelog-${{ needs.resolve.outputs.version }}.txt
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    name: Fedora ${{ matrix.fedora }} / ${{ matrix.arch }}
+    needs: [resolve, prepare]
+    if: needs.resolve.outputs.should_build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fedora: "44"
+            arch: x86_64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+            make_srpm: "true"
+          - fedora: "45"
+            arch: x86_64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+            make_srpm: "false"
+          - fedora: "44"
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            make_srpm: "true"
+          - fedora: "45"
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            make_srpm: "false"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: zed-generated-spec
+          path: generated
+
+      - name: Build Zed from source in native Fedora environment
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+          FEDORA_VERSION: ${{ matrix.fedora }}
+          MAKE_SRPM: ${{ matrix.make_srpm }}
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cp generated/zed.spec zed.spec
+          mkdir -p dist
+          docker run --rm \
+            --platform "${PLATFORM}" \
+            --volume "${GITHUB_WORKSPACE}:/work" \
+            --workdir /work \
+            --env VERSION="${VERSION}" \
+            --env ARCH="${ARCH}" \
+            --env MAKE_SRPM="${MAKE_SRPM}" \
+            --env FEDORA_VERSION="${FEDORA_VERSION}" \
+            "fedora:${FEDORA_VERSION}" bash -Eeuo pipefail -c '
+              dnf -y install dnf-plugins-core rpm-build rpmdevtools git curl tar gzip
+              dnf -y builddep /work/zed.spec
+              TOPDIR=/work/rpmbuild
+              mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+              curl -fL --retry 3 "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" \
+                -o "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
+              cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
+              rpmbuild -ba --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
+              find "${TOPDIR}/RPMS" -type f -name "zed-${VERSION}-1.fc${FEDORA_VERSION}.${ARCH}.rpm" -size +0c -exec cp {} /work/dist/ \;
+              if [[ "${MAKE_SRPM}" == "true" ]]; then
+                SRPM="$(find "${TOPDIR}/SRPMS" -maxdepth 1 -type f -name "zed-${VERSION}-1*.src.rpm" -size +0c -print -quit)"
+                test -n "${SRPM}"
+                cp "${SRPM}" "/work/dist/zed-${VERSION}-1.${ARCH}.src.rpm"
+              fi
+            '
+          test -s "dist/zed-${VERSION}-1.fc${FEDORA_VERSION}.${ARCH}.rpm"
+          if [[ "${MAKE_SRPM}" == "true" ]]; then
+            test -s "dist/zed-${VERSION}-1.${ARCH}.src.rpm"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zed-build-${{ matrix.fedora }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish verified GitHub Release and commit SPEC
+    needs: [resolve, prepare, build]
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zed-build-*
+          path: release-assets
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: zed-generated-spec
+          path: release-assets
+
+      - name: Validate release payload and create checksums
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd release-assets
+          EXPECTED=(
+            "zed-${VERSION}-1.fc44.x86_64.rpm"
+            "zed-${VERSION}-1.fc45.x86_64.rpm"
+            "zed-${VERSION}-1.fc44.aarch64.rpm"
+            "zed-${VERSION}-1.fc45.aarch64.rpm"
+            "zed-${VERSION}-1.x86_64.src.rpm"
+            "zed-${VERSION}-1.aarch64.src.rpm"
+            "zed.spec"
+            "changelog-${VERSION}.txt"
+          )
+          for file in "${EXPECTED[@]}"; do
+            test -s "${file}" || {
+              echo "::error::Missing required release asset: ${file}"
+              find . -maxdepth 1 -type f -printf '%f\n'
+              exit 1
+            }
+          done
+          {
+            printf 'Zed version: %s\n' "${VERSION}"
+            printf 'Source: https://github.com/zed-industries/zed/releases/tag/v%s\n' "${VERSION}"
+            printf 'Targets: Fedora 44/45 x86_64/aarch64\n'
+            printf 'Build model: Zed built from source in Fedora containers on native architecture runners\n'
+            printf 'COPR: submitted and monitored independently after GitHub Release publication\n'
+          } > BUILDINFO
+          curl -fL --retry 3 "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" -o "zed-v${VERSION}.tar.gz"
+          CHECKSUM_FILE="${RUNNER_TEMP}/zed-SHA256SUMS"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > "${CHECKSUM_FILE}"
+          mv "${CHECKSUM_FILE}" SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          NOTES="${RUNNER_TEMP}/release-notes.md"
+          cat > "${NOTES}" <<EOF
+          ## Zed ${VERSION} — Fedora RPMs
+
+          Zed was built from upstream source for Fedora 44 and 45 on x86_64 and aarch64.
+
+          GitHub Release assets contain the four verified binary RPMs, two architecture-specific SRPMs, the RPM SPEC, upstream source archive, upstream-derived RPM changelog, build metadata, and SHA256 checksums.
+
+          COPR publication is a separate stage. A COPR failure does not affect this GitHub Release; COPR can be retried without rebuilding Zed.
+          EOF
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "${TAG}" --title "Zed ${VERSION} - Fedora RPMs" --notes-file "${NOTES}" --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${TAG}" release-assets/* --title "Zed ${VERSION} - Fedora RPMs" --notes-file "${NOTES}" --repo "${GITHUB_REPOSITORY}"
+          fi
+          gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json url,assets --jq '"Published " + .url + "\nAssets: " + ([.assets[].name] | join(", "))'
+
+      - name: Commit generated SPEC to main after successful publication
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          BASE_SHA: ${{ needs.resolve.outputs.base_sha }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          if ! git diff --quiet "${BASE_SHA}" origin/main -- zed.spec; then
+            echo "::error::zed.spec changed on main while this release was building; refusing to overwrite it."
+            exit 1
+          fi
+          git switch --force-create release-spec origin/main
+          cp release-assets/zed.spec zed.spec
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add zed.spec
+          if git diff --cached --quiet; then
+            echo "zed.spec already contains Zed ${VERSION}; no commit needed."
+          else
+            git commit -m "Update Zed RPM spec and changelog for ${VERSION}"
+            git push origin HEAD:main
+          fi
+
+  copr:
+    name: Publish the existing GitHub Release to COPR
+    needs: [resolve, publish]
+    if: needs.resolve.outputs.should_build == 'true' && needs.publish.result == 'success'
+    uses: ./.github/workflows/copr-publish.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+    secrets: inherit
