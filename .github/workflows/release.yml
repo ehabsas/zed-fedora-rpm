@@ -209,6 +209,7 @@ jobs:
             --env VERSION="${VERSION}" \
             --env ARCH="${ARCH}" \
             --env MAKE_SRPM="${MAKE_SRPM}" \
+            --env FEDORA_VERSION="${FEDORA_VERSION}" \
             "fedora:${FEDORA_VERSION}" bash -Eeuo pipefail -c '
               dnf -y install dnf-plugins-core rpm-build rpmdevtools git curl tar gzip
               dnf -y builddep /work/zed.spec
