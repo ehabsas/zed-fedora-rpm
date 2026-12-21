@@ -19,8 +19,10 @@ jobs:
       - name: Validate GitHub Actions workflows
         uses: rhysd/actionlint@v1.7.7
 
-      - name: Validate changelog generator syntax
-        run: python3 -m py_compile scripts/generate-rpm-changelog.py
+      - name: Validate changelog generator and regression tests
+        run: |
+          python3 -m py_compile scripts/generate-rpm-changelog.py tests/test_changelog.py
+          python3 -m unittest discover -s tests -v
 
       - name: Validate SPEC structure
         shell: bash
