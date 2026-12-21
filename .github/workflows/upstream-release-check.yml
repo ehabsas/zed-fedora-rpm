@@ -250,6 +250,9 @@ jobs:
               raise SystemExit("The %changelog section is missing from zed.spec.")
           spec = re.sub(r"^Version:\s+.*$", f"Version:        {target_version}", spec, count=1, flags=re.M)
           spec = re.sub(r"^Release:\s+.*$", "Release:        1%{?dist}", spec, count=1, flags=re.M)
+          previous_changelog = spec[spec.index("%changelog") + len("%changelog"):].strip("\n")
+          if previous_changelog:
+              changelog += "\n" + previous_changelog + "\n"
           spec = spec[:spec.index("%changelog")] + changelog
           spec_path.write_text(spec, encoding="utf-8")
           print(f"Generated RPM changelog with {len(releases)} upstream stable release(s):")
