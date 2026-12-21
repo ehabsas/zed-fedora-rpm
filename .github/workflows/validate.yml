@@ -29,4 +29,4 @@ jobs:
           test "$(grep -c '^%changelog$' zed.spec)" -eq 1
           grep -q '^Name:[[:space:]]*zed$' zed.spec
           grep -q '^ExclusiveArch:[[:space:]]*x86_64 aarch64$' zed.spec
-          grep -q '^Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+$' zed.spec
+          grep -Eq '^Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+$' zed.spec
