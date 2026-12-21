@@ -48,7 +48,7 @@ The COPR submission and verification stages are separate GitHub Actions workflow
 
 - **COPR build** submits the current commit to COPR and reports the COPR Build ID. Its `verify` input is enabled by default, which dispatches the separate verification workflow automatically.
 - **COPR verify** accepts an existing COPR Build ID, polls all four Fedora 44/45 x86_64/aarch64 chroots until they finish, and checks that non-empty Zed RPMs can be downloaded for each chroot.
-- Disable the `verify` input to submit a build without starting verification. Verification can then be started independently from the Actions tab using the returned COPR Build ID.
+- Disable the `verify` input to submit a build without starting verification. To start verification independently from the Actions tab, provide the COPR Build ID, the package version from `zed.spec`, and the exact 40-character packaging commit SHA.
 
 A release is considered available only after all four chroots succeed and the RPM artifacts are verified.
 
