@@ -37,7 +37,7 @@ jobs:
           ref: main
 
       - name: Install COPR client and verification tools
-        run: dnf -y install copr-cli jq curl
+        run: dnf -y install copr-cli jq curl gh
 
       - name: Download SRPMs from the published GitHub Release
         env:
@@ -176,7 +176,7 @@ jobs:
             arch="${chroot##*_}"
             dir="$(mktemp -d "${RUNNER_TEMP}/copr-${chroot}.XXXXXX")"
             copr-cli download-build "${build_id}" --chroot "${chroot}" --rpms --dest "${dir}"
-            rpm_file="$(find "${dir}" -type f -name "zed-${VERSION}-1*. ${arch}.rpm" -size +0c -print -quit)"
+            rpm_file="$(find "${dir}" -type f -name "zed-${VERSION}-1*.${arch}.rpm" -size +0c -print -quit)"
             if [[ -z "${rpm_file}" ]]; then
               rpm_file="$(find "${dir}" -type f -name "zed-${VERSION}-1*.${arch}.rpm" -size +0c -print -quit)"
             fi
