@@ -44,13 +44,19 @@ For more information about the COPR project, visit [ehabsas/zed on Fedora COPR](
 
 ## Build and verification workflows
 
-The COPR submission and verification stages are separate GitHub Actions workflows:
+## Single release pipeline
 
-- **COPR build** submits the current commit to COPR and reports the COPR Build ID. Its `verify` input is enabled by default, which dispatches the separate verification workflow automatically.
-- **COPR verify** accepts an existing COPR Build ID, polls all four Fedora 44/45 x86_64/aarch64 chroots until they finish, and checks that non-empty Zed RPMs can be downloaded for each chroot.
-- Disable the `verify` input to submit a build without starting verification. To start verification independently from the Actions tab, provide the COPR Build ID, the package version from `zed.spec`, and the exact 40-character packaging commit SHA.
+Run **Zed Fedora release pipeline** once from the GitHub Actions tab. It runs every stage sequentially without requiring additional manual workflow runs:
 
-A release is considered available only after all four chroots succeed and the RPM artifacts are verified.
+1. Submit the current packaging commit to COPR for Fedora 44/45 on x86_64/aarch64.
+2. Poll the COPR build until all four chroots reach terminal states; fail immediately if any chroot fails.
+3. Download and verify the published RPM artifact from each chroot.
+4. Generate the source RPM and release metadata from the exact packaging commit.
+5. Create or update the versioned GitHub Release with `zed.spec`, the upstream source archive, SRPM, `CHANGELOG`, `BUILDINFO`, and `SHA256SUMS`.
+
+The upstream release checker also dispatches this same pipeline automatically when it opens a draft update PR for a newer stable Zed release. Binary RPMs remain hosted by COPR; GitHub Releases contain source and provenance assets only.
+
+A release is considered complete only after all four chroots succeed and all source assets are published.
 
 After successful verification, the workflow creates or updates a GitHub Release tagged `vVERSION` and uploads source-oriented release assets only (not binary RPMs):
 
