@@ -128,7 +128,9 @@ jobs:
             for item in "${expected[@]}"; do
               chroot="${item%%:*}"
               build_id="${item##*:}"
-              row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" \
+              # shellcheck disable=SC2016
+              # shellcheck disable=SC2016
+            row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" \
                 '[.[] | select((.chroot == $chroot) and ((.build_id | tostring) == $id))] | first // empty' "${matching_file}")"
               state="missing"
               [[ -z "${row}" ]] || state="$(jq -r '.state // "unknown"' <<< "${row}")"
@@ -188,6 +190,6 @@ jobs:
               find "${dir}" -type f -print
               exit 1
             }
-            echo "- Verified ${chroot}: `$(basename "${rpm_file}")`" >> "${GITHUB_STEP_SUMMARY}"
+            printf -- '- Verified %s: `%s`\n' "${chroot}" "$(basename "${rpm_file}")" >> "${GITHUB_STEP_SUMMARY}"
             rm -rf "${dir}"
           done
