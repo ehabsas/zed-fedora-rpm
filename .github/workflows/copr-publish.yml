@@ -128,9 +128,7 @@ jobs:
             for item in "${expected[@]}"; do
               chroot="${item%%:*}"
               build_id="${item##*:}"
-              # shellcheck disable=SC2016
-              row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" \
-                '[.[] | select((.chroot == $chroot) and ((.build_id | tostring) == $id))] | first // empty' "${matching_file}")"
+              row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" "[.[] | select((.chroot == \\$chroot) and ((.build_id | tostring) == \\$id))] | first // empty" "${matching_file}")"
               state="missing"
               [[ -z "${row}" ]] || state="$(jq -r '.state // "unknown"' <<< "${row}")"
               echo "${chroot} (build ${build_id}): ${state}"
@@ -158,9 +156,7 @@ jobs:
           for item in "${expected[@]}"; do
             chroot="${item%%:*}"
             build_id="${item##*:}"
-            # shellcheck disable=SC2016
-            row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" \
-              '[.[] | select((.chroot == $chroot) and ((.build_id | tostring) == $id))] | first // empty' "${matching_file}")"
+            row="$(jq -c --arg chroot "${chroot}" --arg id "${build_id}" "[.[] | select((.chroot == \\$chroot) and ((.build_id | tostring) == \\$id))] | first // empty" "${matching_file}")"
             state="missing"; build_log=""; backend_log=""
             if [[ -n "${row}" ]]; then
               state="$(jq -r '.state // "unknown"' <<< "${row}")"
