@@ -25,9 +25,6 @@ jobs:
       image: fedora:45
     timeout-minutes: 30
     steps:
-      - name: Check out packaging repository
-        uses: actions/checkout@v4
-
       - name: Install COPR CLI
         run: dnf -y install copr-cli gh
 
@@ -95,7 +92,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="$(awk '/^Version:[[:space:]]*/ { print $2; exit }' zed.spec)"
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${COMMIT_SHA}/zed.spec" -o "${RUNNER_TEMP}/zed.spec"
+          version="$(awk '/^Version:[[:space:]]*/ { print $2; exit }' "${RUNNER_TEMP}/zed.spec")"
           if [[ -z "${version}" ]]; then
             echo "::error::Could not read package Version from zed.spec."
             exit 1
