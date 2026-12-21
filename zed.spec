@@ -2,7 +2,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        1
+Release:        1%{?dist}
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
@@ -118,4 +118,3 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
-- Initial baseline: upstream notes will be added by the automated release checker.
