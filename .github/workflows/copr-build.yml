@@ -25,6 +25,9 @@ jobs:
       image: fedora:45
     timeout-minutes: 30
     steps:
+      - name: Check out packaging repository
+        uses: actions/checkout@v4
+
       - name: Install COPR CLI
         run: dnf -y install copr-cli gh
 
@@ -88,11 +91,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_ID: ${{ steps.submit.outputs.build_id }}
+          COMMIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
+          version="$(awk '/^Version:[[:space:]]*/ { print $2; exit }' zed.spec)"
+          if [[ -z "${version}" ]]; then
+            echo "::error::Could not read package Version from zed.spec."
+            exit 1
+          fi
           gh workflow run copr-verify.yml \
             --repo "${GITHUB_REPOSITORY}" \
             --ref main \
-            --field build_id="${BUILD_ID}"
+            --field build_id="${BUILD_ID}" \
+            --field version="${version}" \
+            --field commit_sha="${COMMIT_SHA}"
           echo "Dispatched COPR verification for build ${BUILD_ID}."
