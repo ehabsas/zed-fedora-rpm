@@ -2,12 +2,14 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
+Patch0:         zed-editor-rtl-cursor.patch
+Patch1:         gpui-rtl-cursor.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -35,6 +37,7 @@ BuildRequires:  make
 BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
 BuildRequires:  patchelf
+BuildRequires:  patch
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin
@@ -52,7 +55,28 @@ collaboration. This package provides the native Linux editor and command-line
 interface, integrated with Fedora's RPM and desktop environments.
 
 %prep
-%autosetup -n zed-%{version}
+%autosetup -n zed-%{version} -N
+%patch -P 0 -p1
+
+# Backport the upstream community RTL cursor fix to the exact GPUI revision
+# pinned by Zed v%{version}; keep the dependency source pinned and auditable.
+%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
+grep -Fq 'rev = "%{gpui_rtl_rev}"' Cargo.lock
+mkdir -p vendor/gpui
+curl --proto '=https' --tlsv1.2 -sSfL \
+    "https://github.com/zed-industries/gpui/archive/%{gpui_rtl_rev}.tar.gz" \
+    -o /tmp/gpui-%{gpui_rtl_rev}.tar.gz
+tar -xzf /tmp/gpui-%{gpui_rtl_rev}.tar.gz \
+    --strip-components=1 -C vendor/gpui
+rm -f /tmp/gpui-%{gpui_rtl_rev}.tar.gz
+patch --batch --forward -p2 -d vendor/gpui < %{PATCH1}
+
+# Override the pinned Git dependency with our patched, vendored checkout.
+cat >> Cargo.toml <<'EOF'
+
+[patch."https://github.com/zed-industries/gpui"]
+gpui = { path = "vendor/gpui/crates/gpui" }
+EOF
 
 # The upstream Linux bundler records the source revision with git. GitHub's
 # release archive has no .git directory, so create a deterministic local one.
@@ -80,6 +104,9 @@ rustup toolchain install 1.100.0 --profile minimal \
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
 %check
+# Ensure the RTL cursor backport is present in the vendored GPUI dependency.
+grep -Fq 'right_to_left_x_range_for_index' vendor/gpui/crates/gpui/src/text_system/line.rs
+grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
 test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00Z"
@@ -133,6 +160,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
+- Fix right-to-left cursor placement and Arabic grapheme cursor rendering.
+- Backport the GPUI RTL cursor implementation with pinned source and tests.
+
 * Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-8
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
