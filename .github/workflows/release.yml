@@ -219,7 +219,7 @@ jobs:
             curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
               "https://github.com/zed-industries/zed/archive/${OBJECT_SHA}.tar.gz" \
               --output "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
-            printf '%s\\n' "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
+            printf '%s\n' "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
             (
               cd "${TOPDIR}/SOURCES"
               sha256sum "v${VERSION}.tar.gz" > "/work/dist/zed-source-${VERSION}.sha256"
@@ -264,9 +264,12 @@ jobs:
         run: |
           set -Eeuo pipefail
           cd release-assets
-          for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" "zed-source-${VERSION}.sha256" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
+          for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" "zed-source-${VERSION}.sha256" "zed-source-${VERSION}.commit" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
           grep -Eq "^[0-9a-f]{64}  v${VERSION}[.]tar[.]gz$" "zed-source-${VERSION}.sha256"
+          grep -Eq "^[0-9a-f]{40}$" "zed-source-${VERSION}.commit"
           printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
+          printf 'Upstream commit: %s\n' "$(cat "zed-source-${VERSION}.commit")" >> BUILDINFO
+          printf 'Source SHA256: %s\n' "$(cut -d ' ' -f 1 "zed-source-${VERSION}.sha256")" >> BUILDINFO
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check SHA256SUMS
       - name: Publish GitHub Release
@@ -308,6 +311,8 @@ jobs:
     secrets: inherit
  "zed-source-${VERSION}.sha256"
           printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
+          printf 'Upstream commit: %s\n' "$(cat "zed-source-${VERSION}.commit")" >> BUILDINFO
+          printf 'Source SHA256: %s\n' "$(cut -d ' ' -f 1 "zed-source-${VERSION}.sha256")" >> BUILDINFO
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check SHA256SUMS
       - name: Publish GitHub Release
