@@ -24,6 +24,19 @@ jobs:
           python3 -m py_compile scripts/generate-rpm-changelog.py scripts/wait-for-copr-builds.py tests/test_changelog.py tests/test_generate_rpm_changelog.py
           python3 -m unittest discover -s tests -v
 
+      - name: Validate SRPM builder shell syntax
+        run: bash -n scripts/build-srpm.sh
+
+      - name: Build a real SRPM without publishing it
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE fedora:44 \
+            bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
+          test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+
       - name: Parse SPEC with Fedora RPM tooling
         run: |
           set -Eeuo pipefail
