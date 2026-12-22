@@ -57,6 +57,15 @@ def clean_notes(body: str):
     return result
 
 
+
+def next_rpm_release(spec_text: str, target_version: str) -> int:
+    version_match = re.search(r"(?m)^Version:\\s+(\\S+)$", spec_text)
+    release_match = re.search(r"(?m)^Release:\\s+(\\d+)(?:%\\{\\?dist\\})?$", spec_text)
+    if not version_match or not release_match:
+        raise ValueError("Could not parse current SPEC Version and numeric Release")
+    current_release = int(release_match.group(1))
+    return current_release + 1 if version_match.group(1) == target_version else 1
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
@@ -110,13 +119,7 @@ def main():
     if spec.count("%changelog") != 1:
         raise SystemExit("Expected exactly one %changelog section")
 
-    current_version_match = re.search(r"(?m)^Version:\s+(\S+)$", spec)
-    current_release_match = re.search(r"(?m)^Release:\s+(\d+)(?:%\{\?dist\})?$", spec)
-    if not current_version_match or not current_release_match:
-        raise SystemExit("Could not parse current SPEC Version and numeric Release")
-    current_version = current_version_match.group(1)
-    current_release = int(current_release_match.group(1))
-    rpm_release = current_release + 1 if args.version == current_version else 1
+    rpm_release = next_rpm_release(spec, args.version)
 
     today = dt.datetime.now(dt.timezone.utc).strftime("%a %b %d %Y")
     lines = [
