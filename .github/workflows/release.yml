@@ -205,18 +205,18 @@ jobs:
             dnf -y install rpm-build curl jq tar gzip
             TOPDIR=/work/rpmbuild
             mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-            REF_JSON="$(curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+            REF_JSON="$(curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
               "https://api.github.com/repos/zed-industries/zed/git/ref/tags/v${VERSION}")"
-            OBJECT_TYPE="$(jq -r '.object.type' <<< "${REF_JSON}")"
-            OBJECT_SHA="$(jq -r '.object.sha' <<< "${REF_JSON}")"
+            OBJECT_TYPE="$(jq -r ".object.type" <<< "${REF_JSON}")"
+            OBJECT_SHA="$(jq -r ".object.sha" <<< "${REF_JSON}")"
             while [[ "${OBJECT_TYPE}" == "tag" ]]; do
-              TAG_JSON="$(curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+              TAG_JSON="$(curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
                 "https://api.github.com/repos/zed-industries/zed/git/tags/${OBJECT_SHA}")"
-              OBJECT_TYPE="$(jq -r '.object.type' <<< "${TAG_JSON}")"
-              OBJECT_SHA="$(jq -r '.object.sha' <<< "${TAG_JSON}")"
+              OBJECT_TYPE="$(jq -r ".object.type" <<< "${TAG_JSON}")"
+              OBJECT_SHA="$(jq -r ".object.sha" <<< "${TAG_JSON}")"
             done
             [[ "${OBJECT_TYPE}" == "commit" && "${OBJECT_SHA}" =~ ^[0-9a-f]{40}$ ]]
-            curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+            curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
               "https://github.com/zed-industries/zed/archive/${OBJECT_SHA}.tar.gz" \
               --output "${TOPDIR}/SOURCES/upstream-${VERSION}.tar.gz"
             mkdir -p "${TOPDIR}/BUILD/source"
@@ -225,7 +225,7 @@ jobs:
             mv "${TOPDIR}/BUILD/source/zed-${OBJECT_SHA}" "${TOPDIR}/BUILD/zed-${VERSION}"
             tar -czf "${TOPDIR}/SOURCES/v${VERSION}.tar.gz" -C "${TOPDIR}/BUILD" "zed-${VERSION}"
             rm -rf "${TOPDIR}/BUILD/source" "${TOPDIR}/SOURCES/upstream-${VERSION}.tar.gz"
-            printf '%s\n' "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
+            printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
             (
               cd "${TOPDIR}/SOURCES"
               sha256sum "v${VERSION}.tar.gz" > "/work/dist/zed-source-${VERSION}.sha256"
