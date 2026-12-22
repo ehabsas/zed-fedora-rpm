@@ -57,6 +57,8 @@ interface, integrated with Fedora's RPM and desktop environments.
 # release archive has no .git directory, so create a deterministic local one.
 git init
 git add -A
+GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' \
+GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' \
 git -c user.name='Fedora RPM Build' \
     -c user.email='rpm-build@localhost' \
     commit -m 'Fedora source snapshot'
@@ -77,6 +79,9 @@ rustup toolchain install 1.100.0 --profile minimal \
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
 %check
+# Keep the synthetic source revision stable across identical SRPM rebuilds.
+test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00+00:00"
+test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00+00:00"
 test -s "target/release/zed-linux-$(uname -m).tar.gz"
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
     grep -qx 'zed.app/bin/zed'
