@@ -8,12 +8,14 @@ import json
 import os
 import re
 import textwrap
-import urllib.error
 import urllib.request
 from pathlib import Path
 
 UPSTREAM = "zed-industries/zed"
-VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+VERSION_RE = re.compile(r"^v(\\d+)\\.(\\d+)\\.(\\d+)$")
+CHANGELOG_HEADER_RE = re.compile(
+    r"(?m)^\\* .*? - (\\d+\\.\\d+\\.\\d+)-(\\d+)(?:\\.fc\\d+)?\\s*$"
+)
 
 
 def version_tuple(value: str):
@@ -47,24 +49,46 @@ def clean_notes(body: str):
             continue
         if line.startswith("#"):
             line = line.lstrip("#").strip()
-        line = re.sub(r"^[-*+]\s+", "", line)
-        line = re.sub(r"^\d+[.)]\s+", "", line)
-        line = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", line)
+        line = re.sub(r"^[-*+]\\s+", "", line)
+        line = re.sub(r"^\\d+[.)]\\s+", "", line)
+        line = re.sub(r"!?\\[([^\\]]+)\\]\\([^)]+\\)", r"\\1", line)
         line = line.replace("`", "")
-        line = re.sub(r"\s+", " ", line).strip()
+        line = re.sub(r"\\s+", " ", line).strip()
         if line:
             result.append(line)
     return result
 
 
-
 def next_rpm_release(spec_text: str, target_version: str) -> int:
-    version_match = re.search(r"(?m)^Version:\s+(\S+)$", spec_text)
-    release_match = re.search(r"(?m)^Release:\s+(\d+)(?:%\{\?dist\})?$", spec_text)
+    version_match = re.search(r"(?m)^Version:\\s+(\\S+)$", spec_text)
+    release_match = re.search(r"(?m)^Release:\\s+(\\d+)(?:%\\{\\?dist\\})?$", spec_text)
     if not version_match or not release_match:
         raise ValueError("Could not parse current SPEC Version and numeric Release")
     current_release = int(release_match.group(1))
     return current_release + 1 if version_match.group(1) == target_version else 1
+
+
+def historical_changelog_entries(old: str, target_version: str) -> str:
+    """Keep older packaging history once; replace all entries for this target."""
+    entries = re.split(r"(?m)(?=^\\* )", old.strip())
+    kept = []
+    seen = set()
+    for entry in entries:
+        entry = entry.strip()
+        if not entry:
+            continue
+        header = CHANGELOG_HEADER_RE.search(entry)
+        if header:
+            version, release = header.groups()
+            if version == target_version:
+                continue
+            nvr = (version, release)
+            if nvr in seen:
+                continue
+            seen.add(nvr)
+        kept.append(entry)
+    return "\\n\\n".join(kept)
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -99,7 +123,10 @@ def main():
                 found_target = True
             if parsed == base:
                 found_base = True
-            if base < parsed <= target:
+            # Always include the target release itself. On the first packaging
+            # run, the baseline falls back to the current SPEC version, so a
+            # strict "base < release" test would otherwise omit all upstream notes.
+            if parsed == target or base < parsed < target:
                 releases.append((parsed, release))
         if found_base and found_target:
             break
@@ -111,7 +138,7 @@ def main():
         raise SystemExit(f"Could not find changelog baseline v{args.base_version}; refusing incomplete changelog")
 
     releases.sort(key=lambda item: item[0])
-    if base < target and (not releases or releases[-1][0] != target):
+    if not releases or releases[-1][0] != target:
         raise SystemExit("The upstream release range is incomplete; refusing to write the SPEC")
 
     path = Path(args.spec)
@@ -151,13 +178,14 @@ def main():
         spec,
         count=1,
     )
-    old = spec.split("%changelog", 1)[1].strip("\n")
-    changelog = "%changelog\n" + "\n".join(lines) + "\n"
-    if old:
-        changelog += "\n" + old + "\n"
+    old = spec.split("%changelog", 1)[1].strip("\\n")
+    history = historical_changelog_entries(old, args.version)
+    changelog = "%changelog\\n" + "\\n".join(lines) + "\\n"
+    if history:
+        changelog += "\\n" + history + "\\n"
     result = spec.split("%changelog", 1)[0] + changelog
     Path(args.output).write_text(result, encoding="utf-8")
-    first_entry = "\n".join(lines) + "\n"
+    first_entry = "\\n".join(lines) + "\\n"
     Path(f"changelog-{args.version}.txt").write_text(first_entry, encoding="utf-8")
     print(f"Generated changelog for Zed {args.version}; upstream releases included: {len(releases)}")
 
