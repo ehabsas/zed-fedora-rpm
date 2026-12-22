@@ -1,5 +1,4 @@
 diff --git a/crates/gpui/src/text_system/line.rs b/crates/gpui/src/text_system/line.rs
-index 0000000..0000000 100644
 --- a/crates/gpui/src/text_system/line.rs
 +++ b/crates/gpui/src/text_system/line.rs
 @@ -1,11 +1,14 @@
@@ -469,7 +468,6 @@ index 0000000..0000000 100644
      fn test_underline_handler_matches_default_paint(cx: &mut TestAppContext) {
          test_underline_handler_at_scales(cx, |window, cx| {
 diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
-index 0000000..0000000 100644
 --- a/crates/gpui/Cargo.toml
 +++ b/crates/gpui/Cargo.toml
 @@ -125,3 +125,4 @@
