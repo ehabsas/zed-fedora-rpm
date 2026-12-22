@@ -136,12 +136,18 @@ def main():
             wrapped = textwrap.wrap(note, width=96, subsequent_indent="  ") or [note]
             lines.extend(f"  - {part}" for part in wrapped)
 
-    path = Path(args.spec)
-    spec = path.read_text(encoding="utf-8")
-    if spec.count("%changelog") != 1:
-        raise SystemExit("Expected exactly one %changelog section")
-    spec = re.sub(r"^Version:\s+.*$", f"Version:        {args.version}", spec, count=1, flags=re.M)
-    spec = re.sub(r"^Release:\s+.*$", "Release:        1%{?dist}", spec, count=1, flags=re.M)
+    spec = re.sub(
+        r"(?m)^Version:.*$",
+        f"Version:        {args.version}",
+        spec,
+        count=1,
+    )
+    spec = re.sub(
+        r"(?m)^Release:.*$",
+        f"Release:        {rpm_release}%{{?dist}}",
+        spec,
+        count=1,
+    )
     old = spec.split("%changelog", 1)[1].strip("\n")
     changelog = "%changelog\n" + "\n".join(lines) + "\n"
     if old:
