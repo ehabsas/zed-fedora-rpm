@@ -118,6 +118,8 @@ jobs:
     needs: resolve
     if: needs.resolve.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.generate.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,6 +149,7 @@ jobs:
           echo "Changelog baseline: ${BASE_VERSION}; target: ${VERSION}"
 
       - name: Generate upstream-derived changelog and SPEC
+        id: generate
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
           BASE_VERSION: ${{ steps.baseline.outputs.version }}
@@ -161,7 +164,10 @@ jobs:
             --token "${GITHUB_TOKEN}"
           mv zed.spec.generated zed.spec
           grep -q "^Version:[[:space:]]*${VERSION}$" zed.spec
-          grep -q " - ${VERSION}-1$" zed.spec
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+          grep -q " - ${VERSION}-${RELEASE}$" "changelog-${VERSION}.txt"
+          echo "release=${RELEASE}" >> "${GITHUB_OUTPUT}"
           test -s "changelog-${VERSION}.txt"
           git diff --check
 
@@ -190,26 +196,27 @@ jobs:
       - name: Build one architecture-independent SRPM
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
+          RELEASE: ${{ needs.prepare.outputs.release }}
         run: |
           set -Eeuo pipefail
           cp generated/zed.spec zed.spec
           mkdir -p dist
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION fedora:44 bash -Eeuo pipefail -c '
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE fedora:44 bash -Eeuo pipefail -c '
             dnf -y install rpm-build curl
             TOPDIR=/work/rpmbuild
             mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
             curl -fL --retry 3 "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" -o "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
             cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
             rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
-            mapfile -t S < <(find "${TOPDIR}/SRPMS" -type f -name "zed-${VERSION}-1*.src.rpm" -size +0c)
+            mapfile -t S < <(find "${TOPDIR}/SRPMS" -type f -name "zed-${VERSION}-${RELEASE}*.src.rpm" -size +0c)
             [[ "${#S[@]}" -eq 1 ]]
-            install -m 0644 "${S[0]}" "/work/dist/zed-${VERSION}-1.fc44.src.rpm"
+            install -m 0644 "${S[0]}" "/work/dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
           '
-          test -s "dist/zed-${VERSION}-1.fc44.src.rpm"
+          test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
       - uses: actions/upload-artifact@v4
         with:
           name: zed-srpm
-          path: dist/zed-${{ needs.resolve.outputs.version }}-1.fc44.src.rpm
+          path: dist/zed-${{ needs.resolve.outputs.version }}-${{ needs.prepare.outputs.release }}.fc44.src.rpm
           if-no-files-found: error
   publish:
     name: Publish one SRPM and packaging metadata
@@ -232,10 +239,11 @@ jobs:
       - name: Validate and checksum release assets
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
+          RELEASE: ${{ needs.prepare.outputs.release }}
         run: |
           set -Eeuo pipefail
           cd release-assets
-          for f in "zed-${VERSION}-1.fc44.src.rpm" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
+          for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
           printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check SHA256SUMS
@@ -274,4 +282,5 @@ jobs:
     uses: ./.github/workflows/copr-publish.yml
     with:
       version: ${{ needs.resolve.outputs.version }}
+      release: ${{ needs.prepare.outputs.release }}
     secrets: inherit
