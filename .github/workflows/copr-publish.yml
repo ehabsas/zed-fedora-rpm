@@ -11,7 +11,7 @@ on:
       version: { description: Existing release version, required: true, type: string }
       release: { description: RPM Release number from the GitHub Release SRPM, required: true, type: string }
 permissions:
-  contents: read
+  contents: write
 jobs:
   submit:
     runs-on: ubuntu-24.04
@@ -51,3 +51,19 @@ jobs:
           VERSION="${VERSION#v}"
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
           copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+      - name: Mark release after COPR accepts the SRPM
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-submission-complete -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if grep -Fq "${MARKER}" <<< "${BODY}"; then
+            echo "COPR submission is already marked complete."
+            exit 0
+          fi
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"

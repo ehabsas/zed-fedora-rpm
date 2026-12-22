@@ -89,10 +89,12 @@ jobs:
           fi
 
           SHOULD_BUILD=true
-          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            if [[ "${FORCE}" != "true" ]]; then
+          if RELEASE_BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body 2>/dev/null)"; then
+            if [[ "${FORCE}" != "true" ]] && grep -Fq '<!-- copr-submission-complete -->' <<< "${RELEASE_BODY}"; then
               SHOULD_BUILD=false
-              echo "GitHub Release ${TAG} already exists; skipping build and COPR submission."
+              echo "GitHub Release ${TAG} has a successful COPR submission marker; skipping."
+            else
+              echo "::notice::GitHub Release ${TAG} exists without a COPR completion marker; recovering the incomplete release."
             fi
           fi
 
