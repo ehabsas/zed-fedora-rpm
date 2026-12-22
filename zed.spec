@@ -129,5 +129,3 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
 
-* Mon Dec 21 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-1
-- Establish the initial Fedora RPM packaging changelog baseline.
