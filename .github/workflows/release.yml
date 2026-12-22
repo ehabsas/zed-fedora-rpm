@@ -252,7 +252,7 @@ jobs:
           set -Eeuo pipefail
           cd release-assets
           for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" "zed-source-${VERSION}.sha256" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
-          grep -Eq '^[0-9a-f]{64}  v${VERSION}\\.tar\\.gz
+          grep -Eq "^[0-9a-f]{64}  v${VERSION}[.]tar[.]gz$" "zed-source-${VERSION}.sha256"
           printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check SHA256SUMS
