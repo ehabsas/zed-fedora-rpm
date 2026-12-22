@@ -35,14 +35,14 @@ jobs:
           set -Eeuo pipefail
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE -e GITHUB_TOKEN fedora:44 \
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE -e GITHUB_TOKEN fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
 
       - name: Parse SPEC with Fedora RPM tooling
         run: |
           set -Eeuo pipefail
-          docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" fedora:44 bash -Eeuo pipefail -c '
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e bash -Eeuo pipefail -c '
             dnf -y install rpm-build
             rpmspec --parse /src/zed.spec >/dev/null
           '
