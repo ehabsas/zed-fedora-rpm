@@ -21,8 +21,16 @@ jobs:
 
       - name: Validate changelog generator and regression tests
         run: |
-          python3 -m py_compile scripts/generate-rpm-changelog.py scripts/wait-for-copr-builds.py tests/test_changelog.py
+          python3 -m py_compile scripts/generate-rpm-changelog.py scripts/wait-for-copr-builds.py tests/test_changelog.py tests/test_generate_rpm_changelog.py
           python3 -m unittest discover -s tests -v
+
+      - name: Parse SPEC with Fedora RPM tooling
+        run: |
+          set -Eeuo pipefail
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" fedora:44 bash -Eeuo pipefail -c '
+            dnf -y install rpm-build
+            rpmspec --parse /src/zed.spec >/dev/null
+          '
 
       - name: Validate SPEC structure
         shell: bash
