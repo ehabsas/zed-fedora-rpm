@@ -3,11 +3,13 @@ on:
   workflow_call:
     inputs:
       version: { required: true, type: string }
+      release: { required: true, type: string }
     secrets:
       COPR_CONFIG: { required: true }
   workflow_dispatch:
     inputs:
       version: { description: Existing release version, required: true, type: string }
+      release: { description: RPM Release number from the GitHub Release SRPM, required: true, type: string }
 permissions:
   contents: read
 jobs:
@@ -18,10 +20,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          RELEASE: ${{ inputs.release }}
         run: |
+          set -Eeuo pipefail
           VERSION="${VERSION#v}"
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
           mkdir srpms
-          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "zed-${VERSION}-1.fc44.src.rpm" --dir srpms
+          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "zed-${VERSION}-${RELEASE}.fc44.src.rpm" --dir srpms
+          test -s "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
       - name: Install COPR CLI
         run: |
           sudo apt-get update
@@ -39,7 +45,9 @@ jobs:
       - name: Submit once to all four chroots; do not monitor
         env:
           VERSION: ${{ inputs.version }}
+          RELEASE: ${{ inputs.release }}
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
-          copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-1.fc44.src.rpm"
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+          copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
