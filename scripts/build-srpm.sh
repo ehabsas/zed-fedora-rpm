@@ -47,6 +47,8 @@ printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 )
 
 cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
+install -m 0644 /work/patches/zed-editor-rtl-cursor.patch "${TOPDIR}/SOURCES/zed-editor-rtl-cursor.patch"
+install -m 0644 /work/patches/gpui-rtl-cursor.patch "${TOPDIR}/SOURCES/gpui-rtl-cursor.patch"
 rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 # Exercise %prep to verify the normalized archive root and deterministic Git snapshot.
 rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
