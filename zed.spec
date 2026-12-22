@@ -57,7 +57,7 @@ interface, integrated with Fedora's RPM and desktop environments.
 
 %prep
 %autosetup -n zed-%{version} -N
-%patch -P 0 -p1
+%patch -P 0 -p0
 
 # Backport the upstream community RTL cursor fix to the exact GPUI revision
 # pinned by Zed v%{version}; keep the dependency source pinned and auditable.
@@ -69,7 +69,7 @@ curl --proto '=https' --tlsv1.2 -sSfL \
 tar -xzf /tmp/gpui-%{gpui_rtl_rev}.tar.gz \
     --strip-components=1 -C vendor/gpui
 rm -f /tmp/gpui-%{gpui_rtl_rev}.tar.gz
-patch --batch --forward -p1 -d vendor/gpui < %{PATCH1}
+patch --batch --forward -p0 -d vendor/gpui < %{PATCH1}
 
 # Override the pinned Git dependency with our patched, vendored checkout.
 cat >> Cargo.toml <<'EOF'
