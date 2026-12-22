@@ -263,10 +263,10 @@ jobs:
             echo "No existing release; there are no stale assets to remove."
             exit 0
           fi
-          mapfile -t EXPECTED_ASSETS < <(find release-assets -maxdepth 1 -type f -printf '%f\\n' | LC_ALL=C sort)
+          mapfile -t EXPECTED_ASSETS < <(find release-assets -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)
           while IFS= read -r ASSET; do
             [[ -n "${ASSET}" ]] || continue
-            if ! printf '%s\\n' "${EXPECTED_ASSETS[@]}" | grep -Fqx -- "${ASSET}"; then
+            if ! printf '%s\n' "${EXPECTED_ASSETS[@]}" | grep -Fqx -- "${ASSET}"; then
               echo "Removing obsolete release asset: ${ASSET}"
               gh release delete-asset "${TAG}" "${ASSET}" --yes --repo "${GITHUB_REPOSITORY}"
             fi
