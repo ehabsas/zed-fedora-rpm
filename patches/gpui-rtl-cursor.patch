@@ -1,6 +1,5 @@
-diff --git a/crates/gpui/src/text_system/line.rs b/crates/gpui/src/text_system/line.rs
---- a/crates/gpui/src/text_system/line.rs
-+++ b/crates/gpui/src/text_system/line.rs
+--- crates/gpui/src/text_system/line.rs
++++ crates/gpui/src/text_system/line.rs
 @@ -1,11 +1,14 @@
  use crate::{
      App, Bounds, DevicePixels, Half, Hsla, LineLayout, Pixels, Point, RenderGlyphParams, Result,
@@ -467,11 +466,13 @@ diff --git a/crates/gpui/src/text_system/line.rs b/crates/gpui/src/text_system/l
      #[gpui::test]
      fn test_underline_handler_matches_default_paint(cx: &mut TestAppContext) {
          test_underline_handler_at_scales(cx, |window, cx| {
-diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
---- a/crates/gpui/Cargo.toml
-+++ b/crates/gpui/Cargo.toml
-@@ -125,3 +125,4 @@
+--- crates/gpui/Cargo.toml
++++ crates/gpui/Cargo.toml
+@@ -115,6 +115,7 @@ taffy = { workspace = true, features = [
+     "content_size",
+ ] }
  thiserror.workspace = true
 +unicode-bidi.workspace = true
  unicode-segmentation.workspace = true
  gpui_util.workspace = true
+ hdrhistogram = { workspace = true, optional = true }
