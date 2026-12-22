@@ -59,8 +59,8 @@ def clean_notes(body: str):
 
 
 def next_rpm_release(spec_text: str, target_version: str) -> int:
-    version_match = re.search(r"(?m)^Version:\\s+(\\S+)$", spec_text)
-    release_match = re.search(r"(?m)^Release:\\s+(\\d+)(?:%\\{\\?dist\\})?$", spec_text)
+    version_match = re.search(r"(?m)^Version:\s+(\S+)$", spec_text)
+    release_match = re.search(r"(?m)^Release:\s+(\d+)(?:%\{\?dist\\})?$", spec_text)
     if not version_match or not release_match:
         raise ValueError("Could not parse current SPEC Version and numeric Release")
     current_release = int(release_match.group(1))
