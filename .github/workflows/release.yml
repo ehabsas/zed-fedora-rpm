@@ -245,7 +245,7 @@ jobs:
           printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
           printf 'Upstream commit: %s\n' "$(cat "zed-source-${VERSION}.commit")" >> BUILDINFO
           printf 'Source SHA256: %s\n' "$(cut -d ' ' -f 1 "zed-source-${VERSION}.sha256")" >> BUILDINFO
-          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS.tmp
+          find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name SHA256SUMS.tmp -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS.tmp
           mv SHA256SUMS.tmp SHA256SUMS
           sha256sum --check SHA256SUMS
       - name: Publish GitHub Release
