@@ -12,6 +12,7 @@ Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{versi
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  alsa-lib-devel
+BuildRequires:  binutils
 BuildRequires:  clang
 BuildRequires:  cmake
 BuildRequires:  curl
