@@ -82,7 +82,12 @@ env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00+00:00"
 test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00+00:00"
-test -s "target/release/zed-linux-$(uname -m).tar.gz"
+BUNDLE="target/release/zed-linux-$(uname -m).tar.gz"
+test -s "${BUNDLE}"
+# Zed v1.33.0 gates automatic polling on the compile-time/runtime explanation.
+# Require the package-manager message to be embedded in the final application.
+tar -xOf "${BUNDLE}" zed.app/bin/zed | strings | \
+    grep -Fq "Zed is managed by RPM. Update it with DNF."
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
     grep -qx 'zed.app/bin/zed'
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
