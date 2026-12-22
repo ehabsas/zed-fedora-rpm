@@ -6,7 +6,7 @@ RELEASE="${2:?Usage: build-srpm.sh VERSION RELEASE}"
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
 [[ "${RELEASE}" =~ ^[0-9]+$ ]]
 
-dnf -y install rpm-build curl jq tar gzip
+dnf -y install rpm-build curl jq tar gzip git
 TOPDIR="/work/rpmbuild"
 mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} /work/dist
 
@@ -40,6 +40,8 @@ printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 
 cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
 rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
+# Exercise %prep to verify the normalized archive root and deterministic Git snapshot.
+rpmbuild -bp --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 mapfile -t SRPMS < <(find "${TOPDIR}/SRPMS" -maxdepth 1 -type f -name "zed-${VERSION}-${RELEASE}*.src.rpm" -size +0c)
 if [[ "${#SRPMS[@]}" -ne 1 ]]; then
   echo "Expected exactly one SRPM; found ${#SRPMS[@]}" >&2
