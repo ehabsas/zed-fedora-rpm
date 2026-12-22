@@ -1,5 +1,4 @@
 diff --git a/crates/editor/src/element.rs b/crates/editor/src/element.rs
-index 0000000..0000000 100644
 --- a/crates/editor/src/element.rs
 +++ b/crates/editor/src/element.rs
 @@ -1211,19 +1211,28 @@ impl EditorElement {
