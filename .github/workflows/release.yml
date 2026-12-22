@@ -202,12 +202,24 @@ jobs:
           cp generated/zed.spec zed.spec
           mkdir -p dist
           docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE fedora:44 bash -Eeuo pipefail -c '
-            dnf -y install rpm-build curl
+            dnf -y install rpm-build curl jq
             TOPDIR=/work/rpmbuild
             mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+            REF_JSON="$(curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+              "https://api.github.com/repos/zed-industries/zed/git/ref/tags/v${VERSION}")"
+            OBJECT_TYPE="$(jq -r '.object.type' <<< "${REF_JSON}")"
+            OBJECT_SHA="$(jq -r '.object.sha' <<< "${REF_JSON}")"
+            while [[ "${OBJECT_TYPE}" == "tag" ]]; do
+              TAG_JSON="$(curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+                "https://api.github.com/repos/zed-industries/zed/git/tags/${OBJECT_SHA}")"
+              OBJECT_TYPE="$(jq -r '.object.type' <<< "${TAG_JSON}")"
+              OBJECT_SHA="$(jq -r '.object.sha' <<< "${TAG_JSON}")"
+            done
+            [[ "${OBJECT_TYPE}" == "commit" && "${OBJECT_SHA}" =~ ^[0-9a-f]{40}$ ]]
             curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
-              "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" \
+              "https://github.com/zed-industries/zed/archive/${OBJECT_SHA}.tar.gz" \
               --output "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
+            printf '%s\\n' "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
             (
               cd "${TOPDIR}/SOURCES"
               sha256sum "v${VERSION}.tar.gz" > "/work/dist/zed-source-${VERSION}.sha256"
@@ -225,6 +237,7 @@ jobs:
           path: |
             dist/zed-${{ needs.resolve.outputs.version }}-${{ needs.prepare.outputs.release }}.fc44.src.rpm
             dist/zed-source-${{ needs.resolve.outputs.version }}.sha256
+            dist/zed-source-${{ needs.resolve.outputs.version }}.commit
           if-no-files-found: error
   publish:
     name: Publish one SRPM and packaging metadata
