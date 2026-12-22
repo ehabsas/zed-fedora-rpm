@@ -2,6 +2,7 @@
 
 Name:           zed
 Version:        1.33.0
+%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
 Release:        9%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
@@ -60,8 +61,7 @@ interface, integrated with Fedora's RPM and desktop environments.
 
 # Backport the upstream community RTL cursor fix to the exact GPUI revision
 # pinned by Zed v%{version}; keep the dependency source pinned and auditable.
-%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-grep -Fq 'rev = "%{gpui_rtl_rev}"' Cargo.lock
+grep -Fq 'git+https://github.com/zed-industries/gpui?rev=%{gpui_rtl_rev}#%{gpui_rtl_rev}' Cargo.lock
 mkdir -p vendor/gpui
 curl --proto '=https' --tlsv1.2 -sSfL \
     "https://github.com/zed-industries/gpui/archive/%{gpui_rtl_rev}.tar.gz" \
@@ -69,7 +69,7 @@ curl --proto '=https' --tlsv1.2 -sSfL \
 tar -xzf /tmp/gpui-%{gpui_rtl_rev}.tar.gz \
     --strip-components=1 -C vendor/gpui
 rm -f /tmp/gpui-%{gpui_rtl_rev}.tar.gz
-patch --batch --forward -p2 -d vendor/gpui < %{PATCH1}
+patch --batch --forward -p1 -d vendor/gpui < %{PATCH1}
 
 # Override the pinned Git dependency with our patched, vendored checkout.
 cat >> Cargo.toml <<'EOF'
