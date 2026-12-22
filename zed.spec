@@ -2,7 +2,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -87,7 +87,7 @@ BUNDLE="target/release/zed-linux-$(uname -m).tar.gz"
 test -s "${BUNDLE}"
 # Zed v1.33.0 gates automatic polling on the compile-time/runtime explanation.
 # Require the package-manager message to be embedded in the final application.
-tar -xOf "${BUNDLE}" zed.app/bin/zed | strings | \
+tar -xOf "${BUNDLE}" zed.app/libexec/zed-editor | strings | \
     grep -Fq "Zed is managed by RPM. Update it with DNF."
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
     grep -qx 'zed.app/bin/zed'
@@ -133,6 +133,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-7
+- Check the Zed editor binary for the package-manager update message.
+
 * Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-6
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
