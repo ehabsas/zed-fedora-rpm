@@ -49,6 +49,6 @@ if [[ "${#SRPMS[@]}" -ne 1 ]]; then
   exit 1
 fi
 install -m 0644 "${SRPMS[0]}" "/work/dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
-NVR="$(rpm -qp --srpm --qf '%{NAME}-%{VERSION}-%{RELEASE}' "/work/dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm")"
+NVR="$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}' "/work/dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm")"
 [[ "${NVR}" == "zed-${VERSION}-${RELEASE}.fc44" ]]
 echo "Built ${NVR}.src.rpm from upstream commit ${OBJECT_SHA}"
