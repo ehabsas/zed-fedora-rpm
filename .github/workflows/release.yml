@@ -197,11 +197,12 @@ jobs:
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
           RELEASE: ${{ needs.prepare.outputs.release }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           cp generated/zed.spec zed.spec
           mkdir -p dist
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE fedora:44 \
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE -e GITHUB_TOKEN fedora:44 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
           test -s "dist/zed-source-${VERSION}.sha256"
