@@ -20,6 +20,7 @@ BuildRequires:  fontconfig-devel
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
 BuildRequires:  gettext
+BuildRequires:  gzip
 BuildRequires:  git
 BuildRequires:  glib2-devel
 BuildRequires:  jq
@@ -69,7 +70,9 @@ export LLD=/usr/bin/ld.lld
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     sh -s -- -y --no-modify-path --default-toolchain none
 
-rustup toolchain install 1.100.0 --profile minimal
+rustup toolchain install 1.100.0 --profile minimal \
+    --component rustfmt --component clippy --component rust-analyzer --component rust-src \
+    --target wasm32-wasip2 --target wasm32-unknown-unknown
 
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
