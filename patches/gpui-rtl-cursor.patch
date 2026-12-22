@@ -472,11 +472,8 @@ diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
 index 0000000..0000000 100644
 --- a/crates/gpui/Cargo.toml
 +++ b/crates/gpui/Cargo.toml
-@@ -115,6 +115,7 @@ taffy = { workspace = true, features = [
-     "content_size",
- ] }
+@@ -125,3 +125,4 @@
  thiserror.workspace = true
 +unicode-bidi.workspace = true
  unicode-segmentation.workspace = true
  gpui_util.workspace = true
- hdrhistogram = { workspace = true, optional = true }
