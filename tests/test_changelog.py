@@ -30,8 +30,10 @@ class ChangelogGeneratorTests(unittest.TestCase):
             spec = root / "zed.spec"
             output = root / "zed.spec.generated"
             spec.write_text(
-                "Name: zed\nVersion: 1.32.0\nRelease: 1%{?dist}\n"
-                "%description\nZed\n%changelog\n* Old entry\n- Existing\n",
+                "Name: zed\nVersion: 1.33.0\nRelease: 3%{?dist}\n"
+                "%description\nZed\n%changelog\n"
+                "* Tue Dec 22 2026 Packager <rpm@example.com> - 1.33.0-3\n- Old duplicate target entry\n\n"
+                "* Mon Dec 21 2026 Packager <rpm@example.com> - 1.32.0-1\n- Older packaging history\n",
                 encoding="utf-8",
             )
             argv = [
@@ -53,18 +55,21 @@ class ChangelogGeneratorTests(unittest.TestCase):
                     os.chdir(previous)
             return output.read_text(encoding="utf-8"), (root / "changelog-1.33.0.txt").read_text(encoding="utf-8")
 
-    def test_same_version_baseline_keeps_initial_packaging_entry(self):
+    def test_same_version_baseline_includes_target_upstream_release(self):
         rows = [{
             "tag_name": "v1.33.0",
             "draft": False,
             "prerelease": False,
             "published_at": "2026-12-20T00:00:00Z",
-            "body": "Current release notes",
+            "body": "Current upstream release notes",
         }]
         spec, changelog = self.run_generator("1.33.0", rows)
         self.assertIn("Version:        1.33.0", spec)
-        self.assertIn("Build and package the upstream release for Fedora.", changelog)
-        self.assertIn("* Old entry", spec)
+        self.assertIn("Upstream v1.33.0", spec)
+        self.assertIn("Current upstream release notes", changelog)
+        self.assertNotIn("Old duplicate target entry", spec)
+        self.assertEqual(spec.count("- 1.33.0-4"), 1)
+        self.assertIn("Older packaging history", spec)
 
     def test_intervening_upstream_release_notes_are_included(self):
         rows = [
