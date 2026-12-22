@@ -1,6 +1,5 @@
-diff --git a/crates/editor/src/element.rs b/crates/editor/src/element.rs
---- a/crates/editor/src/element.rs
-+++ b/crates/editor/src/element.rs
+--- crates/editor/src/element.rs
++++ crates/editor/src/element.rs
 @@ -1211,19 +1211,28 @@ impl EditorElement {
                          [cursor_position.row().minus(visible_display_row_range.start) as usize];
                      let cursor_column = cursor_position.column() as usize;
