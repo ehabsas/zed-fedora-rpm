@@ -105,9 +105,22 @@ def main():
     if base < target and (not releases or releases[-1][0] != target):
         raise SystemExit("The upstream release range is incomplete; refusing to write the SPEC")
 
+    path = Path(args.spec)
+    spec = path.read_text(encoding="utf-8")
+    if spec.count("%changelog") != 1:
+        raise SystemExit("Expected exactly one %changelog section")
+
+    current_version_match = re.search(r"(?m)^Version:\\s+(\\S+)$", spec)
+    current_release_match = re.search(r"(?m)^Release:\\s+(\\d+)(?:%\\{\\?dist\\})?$", spec)
+    if not current_version_match or not current_release_match:
+        raise SystemExit("Could not parse current SPEC Version and numeric Release")
+    current_version = current_version_match.group(1)
+    current_release = int(current_release_match.group(1))
+    rpm_release = current_release + 1 if args.version == current_version else 1
+
     today = dt.datetime.now(dt.timezone.utc).strftime("%a %b %d %Y")
     lines = [
-        f"* {today} Ehab El-Gedawy <ehabsas@gmail.com> - {args.version}-1",
+        f"* {today} Ehab El-Gedawy <ehabsas@gmail.com> - {args.version}-{rpm_release}",
         f"- Update Zed to {args.version}.",
         "- Build and package the upstream release for Fedora.",
     ]
