@@ -12,9 +12,9 @@ import urllib.request
 from pathlib import Path
 
 UPSTREAM = "zed-industries/zed"
-VERSION_RE = re.compile(r"^v(\\d+)\\.(\\d+)\\.(\\d+)$")
+VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 CHANGELOG_HEADER_RE = re.compile(
-    r"(?m)^\\* .*? - (\\d+\\.\\d+\\.\\d+)-(\\d+)(?:\\.fc\\d+)?\\s*$"
+    r"(?m)^\* .*? - (\d+\.\d+\.\d+)-(\d+)(?:\.fc\d+)?\s*$"
 )
 
 
@@ -42,26 +42,26 @@ def clean_notes(body: str):
     in_fence = False
     for raw in (body or "").splitlines():
         line = raw.strip()
-        if line.startswith("```"):
+        if line.startswith(chr(96) * 3):
             in_fence = not in_fence
             continue
         if in_fence or not line or line in {"---", "***"}:
             continue
         if line.startswith("#"):
             line = line.lstrip("#").strip()
-        line = re.sub(r"^[-*+]\\s+", "", line)
-        line = re.sub(r"^\\d+[.)]\\s+", "", line)
-        line = re.sub(r"!?\\[([^\\]]+)\\]\\([^)]+\\)", r"\\1", line)
-        line = line.replace("`", "")
-        line = re.sub(r"\\s+", " ", line).strip()
+        line = re.sub(r"^[-*+]\s+", "", line)
+        line = re.sub(r"^\d+[.)]\s+", "", line)
+        line = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", line)
+        line = line.replace(chr(96), "")
+        line = re.sub(r"\s+", " ", line).strip()
         if line:
             result.append(line)
     return result
 
 
 def next_rpm_release(spec_text: str, target_version: str) -> int:
-    version_match = re.search(r"(?m)^Version:\\s+(\\S+)$", spec_text)
-    release_match = re.search(r"(?m)^Release:\\s+(\\d+)(?:%\\{\\?dist\\})?$", spec_text)
+    version_match = re.search(r"(?m)^Version:\s+(\S+)$", spec_text)
+    release_match = re.search(r"(?m)^Release:\s+(\d+)(?:%\{\?dist\})?$", spec_text)
     if not version_match or not release_match:
         raise ValueError("Could not parse current SPEC Version and numeric Release")
     current_release = int(release_match.group(1))
@@ -70,7 +70,7 @@ def next_rpm_release(spec_text: str, target_version: str) -> int:
 
 def historical_changelog_entries(old: str, target_version: str) -> str:
     """Keep older packaging history once; replace all entries for this target."""
-    entries = re.split(r"(?m)(?=^\\* )", old.strip())
+    entries = re.split(r"(?m)(?=^\* )", old.strip())
     kept = []
     seen = set()
     for entry in entries:
@@ -87,7 +87,7 @@ def historical_changelog_entries(old: str, target_version: str) -> str:
                 continue
             seen.add(nvr)
         kept.append(entry)
-    return "\\n\\n".join(kept)
+    return "\n\n".join(kept)
 
 
 def main():
@@ -178,14 +178,14 @@ def main():
         spec,
         count=1,
     )
-    old = spec.split("%changelog", 1)[1].strip("\\n")
+    old = spec.split("%changelog", 1)[1].strip("\n")
     history = historical_changelog_entries(old, args.version)
-    changelog = "%changelog\\n" + "\\n".join(lines) + "\\n"
+    changelog = "%changelog\n" + "\n".join(lines) + "\n"
     if history:
-        changelog += "\\n" + history + "\\n"
+        changelog += "\n" + history + "\n"
     result = spec.split("%changelog", 1)[0] + changelog
     Path(args.output).write_text(result, encoding="utf-8")
-    first_entry = "\\n".join(lines) + "\\n"
+    first_entry = "\n".join(lines) + "\n"
     Path(f"changelog-{args.version}.txt").write_text(first_entry, encoding="utf-8")
     print(f"Generated changelog for Zed {args.version}; upstream releases included: {len(releases)}")
 
