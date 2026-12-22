@@ -2,7 +2,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -81,8 +81,8 @@ env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
 %check
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
-test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00+00:00"
-test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00+00:00"
+test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
+test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00Z"
 BUNDLE="target/release/zed-linux-$(uname -m).tar.gz"
 test -s "${BUNDLE}"
 # Zed v1.33.0 gates automatic polling on the compile-time/runtime explanation.
@@ -133,6 +133,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-5
+- Fix deterministic Git timestamp checks for Git's UTC Z format.
+
 * Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-4
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
