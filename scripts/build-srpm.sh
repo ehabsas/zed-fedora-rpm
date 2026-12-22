@@ -10,12 +10,17 @@ dnf -y install rpm-build curl jq tar gzip git
 TOPDIR="/work/rpmbuild"
 mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} /work/dist
 
-REF_JSON="$(curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+API_CURL_ARGS=(--proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors
+  --header "Accept: application/vnd.github+json")
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  API_CURL_ARGS+=(--header "Authorization: Bearer ${GITHUB_TOKEN}")
+fi
+REF_JSON="$(curl "${API_CURL_ARGS[@]}" \
   "https://api.github.com/repos/zed-industries/zed/git/ref/tags/v${VERSION}")"
 OBJECT_TYPE="$(jq -r ".object.type" <<< "${REF_JSON}")"
 OBJECT_SHA="$(jq -r ".object.sha" <<< "${REF_JSON}")"
 while [[ "${OBJECT_TYPE}" == "tag" ]]; do
-  TAG_JSON="$(curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+  TAG_JSON="$(curl "${API_CURL_ARGS[@]}" \
     "https://api.github.com/repos/zed-industries/zed/git/tags/${OBJECT_SHA}")"
   OBJECT_TYPE="$(jq -r ".object.type" <<< "${TAG_JSON}")"
   OBJECT_SHA="$(jq -r ".object.sha" <<< "${TAG_JSON}")"
