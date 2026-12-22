@@ -17,7 +17,7 @@ The GitHub Release contains the single SRPM, exact SPEC, upstream-derived change
 
 **GitHub Actions stops as soon as COPR accepts the submission.** It does not monitor chroots, verify build results, or download binary RPMs. COPR owns all four binary builds and their publication.
 
-If COPR submission fails, retry **Actions → Submit Zed SRPM to COPR** with the existing version; the existing release is reused.
+If COPR submission fails, retry **Actions → Submit Zed SRPM to COPR** with the existing version and the RPM Release number from the SRPM filename (for example, `1` or `3`); the existing GitHub Release is reused.
 
 ## Packaging behavior
 
@@ -25,6 +25,7 @@ If COPR submission fails, retry **Actions → Submit Zed SRPM to COPR** with the
 - Upstream self-updating is disabled; updates are delivered through DNF.
 - Configure the COPR_CONFIG repository secret with the complete copr-cli configuration.
 - Enable chroots: fedora-44-x86_64, fedora-45-x86_64, fedora-44-aarch64, fedora-45-aarch64.
+- Zed's source build requires network access in the COPR buildroot; the submission explicitly enables it.
 - RPM signing is not configured.
 
 Packaging files are MIT licensed; Zed remains subject to its upstream license.
