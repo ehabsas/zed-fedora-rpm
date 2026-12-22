@@ -28,12 +28,14 @@ jobs:
         run: bash -n scripts/build-srpm.sh
 
       - name: Build a real SRPM without publishing it
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -Eeuo pipefail
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE fedora:44 \
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE -e GITHUB_TOKEN fedora:44 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
 
