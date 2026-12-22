@@ -110,8 +110,8 @@ def main():
     if spec.count("%changelog") != 1:
         raise SystemExit("Expected exactly one %changelog section")
 
-    current_version_match = re.search(r"(?m)^Version:\\s+(\\S+)$", spec)
-    current_release_match = re.search(r"(?m)^Release:\\s+(\\d+)(?:%\\{\\?dist\\})?$", spec)
+    current_version_match = re.search(r"(?m)^Version:\s+(\S+)$", spec)
+    current_release_match = re.search(r"(?m)^Release:\s+(\d+)(?:%\{\\?dist\})?$", spec)
     if not current_version_match or not current_release_match:
         raise SystemExit("Could not parse current SPEC Version and numeric Release")
     current_version = current_version_match.group(1)
