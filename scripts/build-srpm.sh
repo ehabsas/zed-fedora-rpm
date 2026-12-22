@@ -6,7 +6,7 @@ RELEASE="${2:?Usage: build-srpm.sh VERSION RELEASE}"
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
 [[ "${RELEASE}" =~ ^[0-9]+$ ]]
 
-dnf -y install rpm-build curl jq tar gzip git
+dnf -y install rpm-build curl jq tar gzip git patch
 TOPDIR="/work/rpmbuild"
 mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} /work/dist
 
