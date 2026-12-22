@@ -34,7 +34,10 @@ mkdir -p "${TOPDIR}/BUILD/source"
 tar -xzf "${TOPDIR}/SOURCES/upstream-${VERSION}.tar.gz" -C "${TOPDIR}/BUILD/source"
 test -d "${TOPDIR}/BUILD/source/zed-${OBJECT_SHA}"
 mv "${TOPDIR}/BUILD/source/zed-${OBJECT_SHA}" "${TOPDIR}/BUILD/zed-${VERSION}"
-tar -czf "${TOPDIR}/SOURCES/v${VERSION}.tar.gz" -C "${TOPDIR}/BUILD" "zed-${VERSION}"
+# Normalize archive ordering, timestamps, and ownership; omit gzip's timestamp/name.
+tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+  -cf - -C "${TOPDIR}/BUILD" "zed-${VERSION}" | \
+  gzip -n > "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
 rm -rf "${TOPDIR}/BUILD/source" "${TOPDIR}/SOURCES/upstream-${VERSION}.tar.gz"
 
 printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
