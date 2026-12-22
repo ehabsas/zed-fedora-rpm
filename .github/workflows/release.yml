@@ -205,7 +205,13 @@ jobs:
             dnf -y install rpm-build curl
             TOPDIR=/work/rpmbuild
             mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-            curl -fL --retry 3 "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" -o "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
+            curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
+              "https://github.com/zed-industries/zed/archive/refs/tags/v${VERSION}.tar.gz" \
+              --output "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
+            (
+              cd "${TOPDIR}/SOURCES"
+              sha256sum "v${VERSION}.tar.gz" > "/work/dist/zed-source-${VERSION}.sha256"
+            )
             cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
             rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
             mapfile -t S < <(find "${TOPDIR}/SRPMS" -type f -name "zed-${VERSION}-${RELEASE}*.src.rpm" -size +0c)
@@ -216,7 +222,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: zed-srpm
-          path: dist/zed-${{ needs.resolve.outputs.version }}-${{ needs.prepare.outputs.release }}.fc44.src.rpm
+          path: |
+            dist/zed-${{ needs.resolve.outputs.version }}-${{ needs.prepare.outputs.release }}.fc44.src.rpm
+            dist/zed-source-${{ needs.resolve.outputs.version }}.sha256
           if-no-files-found: error
   publish:
     name: Publish one SRPM and packaging metadata
@@ -243,7 +251,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           cd release-assets
-          for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
+          for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" "zed-source-${VERSION}.sha256" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
+          sha256sum --check "zed-source-${VERSION}.sha256" --ignore-missing
           printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check SHA256SUMS
