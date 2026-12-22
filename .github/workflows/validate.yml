@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - automation/**
+      - feature/**
 
 permissions:
   contents: read
