@@ -44,7 +44,7 @@
                                  text_align_override,
                              );
                          }
-@@ -3963,12 +3975,44 @@
+@@ -3964,11 +3976,43 @@
  fn alignment_to_text_align(alignment: Alignment) -> Option<TextAlign> {
      match alignment {
          Alignment::Left => Some(TextAlign::Left),
