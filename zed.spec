@@ -13,6 +13,7 @@ Patch0:         zed-editor-rtl-cursor.patch
 Patch1:         gpui-rtl-cursor.patch
 Patch2:         gpui-rtl-direction.patch
 Patch3:         zed-editor-rtl-navigation.patch
+Patch4:         zed-editor-rtl-movement.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -60,6 +61,7 @@ interface, integrated with Fedora's RPM and desktop environments.
 %prep
 %autosetup -n zed-%{version} -N
 %patch -P 0 -p0
+%patch -P 4 -p0
 %patch -P 3 -p0
 
 # Backport the upstream community RTL cursor fix to the exact GPUI revision
