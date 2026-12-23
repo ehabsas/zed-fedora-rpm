@@ -1,28 +1,20 @@
 --- crates/gpui_wgpu/src/cosmic_text_system.rs
 +++ crates/gpui_wgpu/src/cosmic_text_system.rs
-@@ -736,8 +736,9 @@
-          let line = ShapeLine::new(
-              &mut self.font_system,
-              text,
-              &attrs_list,
-              cosmic_text::Shaping::Advanced,
-              4,
-          );
+@@ -743,1 +743,2 @@
+         let mut layout_lines = Vec::with_capacity(1);
 +        let line_is_rtl = line.rtl;
-          let mut layout_lines = Vec::with_capacity(1);
 @@ -756,11 +757,22 @@
 -        let Some(layout) = layout_lines.first() else {
-+        let Some(mut layout) = layout_lines.pop() else {
-              return LineLayout {
-                  font_size,
-                  width: Pixels::ZERO,
-                  ascent: Pixels::ZERO,
-                  descent: Pixels::ZERO,
-                  runs: Vec::new(),
-                  len: text.len(),
-              };
-          };
-  
+             return LineLayout {
+                 font_size,
+                 width: Pixels::ZERO,
+                 ascent: Pixels::ZERO,
+                 descent: Pixels::ZERO,
+                 runs: Vec::new(),
+                 len: text.len(),
+             };
+         };
+ 
 +        if line_is_rtl {
 +            // cosmic-text lays a right-to-left line out from its right edge, so
 +            // its glyphs come back in right-to-left order. GPUI's wrapping and
@@ -34,10 +26,7 @@
 +            }
 +        }
 +
-@@ -1424,3 +1436,25 @@
-          Ok(text_system.layout_line(text, gpui::px(14.0), &runs))
-      }
-  
+@@ -1427,2 +1439,24 @@
 +    #[test]
 +    fn rtl_layout_returns_glyph_clusters_in_visual_order() -> Result<()> {
 +        let text_system = CosmicTextSystem::new("DejaVu Sans");
@@ -60,4 +49,5 @@
 +        Ok(())
 +    }
 +
- 
++    #[test]
++    fn combining_marks_are_positioned_over_their_base() -> Result<()> {
