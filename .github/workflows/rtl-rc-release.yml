@@ -1,0 +1,252 @@
+name: Build and publish Zed Arabic RTL RC
+
+on:
+  workflow_dispatch:
+    inputs:
+      rc:
+        description: "RC number for this test release"
+        required: true
+        default: "1"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zed-arabic-rtl-rc-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    name: Build and validate source RPM
+    if: github.ref == 'refs/heads/feature/linux-arabic-rtl'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the selected feature branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Validate release identity
+        id: meta
+        env:
+          RC: ${{ inputs.rc }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "${GITHUB_REF_NAME}" == "feature/linux-arabic-rtl" ]]
+          [[ "${RC}" =~ ^[1-9][0-9]*$ ]]
+          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "release=${RELEASE}" >> "${GITHUB_OUTPUT}"
+          echo "tag=v${VERSION}-rtl-rc.${RC}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build SRPM and verify patched source preparation
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE: ${{ steps.meta.outputs.release }}
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" -w /work \
+            -e VERSION -e RELEASE -e GITHUB_TOKEN \
+            fedora:44 \
+            bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
+          test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          test -s "dist/zed-source-${VERSION}.sha256"
+          test -s "dist/zed-source-${VERSION}.commit"
+
+      - name: Upload source RPM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zed-source-rpm
+          path: |
+            dist/zed-*.src.rpm
+            dist/zed-source-*.sha256
+            dist/zed-source-*.commit
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Export release metadata
+        id: export
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE: ${{ steps.meta.outputs.release }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          {
+            echo "version=${VERSION}"
+            echo "release=${RELEASE}"
+            echo "tag=${TAG}"
+          } >> "${GITHUB_OUTPUT}"
+
+  binary:
+    name: Build Fedora ${{ matrix.fedora }} ${{ matrix.arch }} RPM
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fedora: "44"
+            arch: x86_64
+            runner: ubuntu-24.04
+          - fedora: "45"
+            arch: x86_64
+            runner: ubuntu-24.04
+          - fedora: "44"
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+          - fedora: "45"
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: fedora:${{ matrix.fedora }}
+    steps:
+      - name: Download the validated source RPM
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: zed-source-rpm
+          path: /tmp/zed-source
+
+      - name: Install build requirements and compile Zed
+        env:
+          FEDORA: ${{ matrix.fedora }}
+          ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          install -d /work/rpms /root/rpmbuild
+          dnf -y install dnf-plugins-core rpm-build
+          SRPM="$(find /tmp/zed-source -maxdepth 1 -type f -name '*.src.rpm' -print -quit)"
+          test -s "${SRPM}"
+          dnf -y builddep "${SRPM}"
+          rpmbuild --rebuild "${SRPM}"
+          mapfile -t RPMS < <(find /root/rpmbuild/RPMS -type f -name 'zed-*.rpm' -size +0c)
+          if [[ "${#RPMS[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one binary Zed RPM; found ${#RPMS[@]}"
+            find /root/rpmbuild/RPMS -type f -print
+            exit 1
+          fi
+          RPM="${RPMS[0]}"
+          rpm -K "${RPM}"
+          rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}" | tee /work/rpms/BUILDINFO
+          read -r NAME VERSION RELEASE RPM_ARCH < /work/rpms/BUILDINFO
+          [[ "${NAME}" == "zed" && "${VERSION}" == "$(rpm -qp --qf '%{VERSION}' "${SRPM}")" ]]
+          [[ "${RPM_ARCH}" == "${ARCH}" ]]
+          [[ "${RELEASE}" == *".fc${FEDORA}" ]]
+          install -m 0644 "${RPM}" /work/rpms/
+          printf 'Fedora: %s\nArchitecture: %s\n' "${FEDORA}" "${ARCH}" >> /work/rpms/BUILDINFO
+          sha256sum /work/rpms/zed-*.rpm > /work/rpms/SHA256SUMS
+
+      - name: Upload installable RPM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zed-rpm-fedora-${{ matrix.fedora }}-${{ matrix.arch }}
+          path: /work/rpms/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub pre-release (RC)
+    needs: [source, binary]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the exact tested commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download all tested RPM artifacts
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: zed-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Prepare and verify release assets
+        id: release
+        env:
+          RC: ${{ inputs.rc }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          TAG="v${VERSION}-rtl-rc.${RC}"
+          test -s "release-assets/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          for FEDORA in 44 45; do
+            for ARCH in x86_64 aarch64; do
+              RPM="release-assets/zed-${VERSION}-${RELEASE}.fc${FEDORA}.${ARCH}.rpm"
+              test -s "${RPM}"
+              rpm -K "${RPM}"
+            done
+          done
+          cp zed.spec release-assets/zed.spec
+          cp patches/*.patch release-assets/
+          {
+            echo "Zed Arabic RTL experimental build"
+            echo "Upstream version: ${VERSION}"
+            echo "RPM release: ${RELEASE}"
+            echo "RC: ${RC}"
+            echo "Source branch: ${GITHUB_REF_NAME}"
+            echo "Source commit: ${GITHUB_SHA}"
+            echo "Fedora targets: 44, 45"
+            echo "Architectures: x86_64, aarch64"
+            echo "Build method: source RPM rebuilt natively on each target Fedora/architecture"
+            echo "This is a pre-release for manual testing, not a stable release."
+          } > release-assets/BUILDINFO
+          (
+            cd release-assets
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - name: Create or update the GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          NOTES="$(cat <<'EOF'
+          ## Experimental Arabic RTL build
+
+          This pre-release was built from the `feature/linux-arabic-rtl` branch. It is intended for manual installation and testing only.
+
+          ### Included packages
+          - Fedora 44 and Fedora 45
+          - x86_64 and aarch64
+          - Binary RPMs and the source RPM
+          - SHA256 checksums, build metadata, SPEC, and applied patches
+
+          ### Testing focus
+          Please test Arabic shaping and diacritics, mixed Arabic/English text, cursor placement, visual left/right navigation, selection, and line wrapping.
+
+          **Known limitation:** this RC has not yet passed a complete interactive GUI test matrix on Fedora/Wayland. RTL behavior may be incomplete, especially in mixed-direction paragraphs. Do not treat this as a stable release.
+
+          ### Install
+          Download the RPM matching your Fedora version and architecture, then install it with:
+
+          ```bash
+          sudo dnf install ./zed-*.rpm
+          ```
+
+          Check `SHA256SUMS` before installation. This release does not publish to COPR and does not modify the `main` branch.
+          EOF
+          )"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "${TAG}" --title "Zed ${VERSION} Arabic RTL RC" --notes "${NOTES}" --prerelease --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${TAG}" release-assets/* --title "Zed ${VERSION} Arabic RTL RC" --notes "${NOTES}" --prerelease --target "${GITHUB_SHA}" --repo "${GITHUB_REPOSITORY}"
+          fi
