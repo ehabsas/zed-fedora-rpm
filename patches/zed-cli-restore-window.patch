@@ -1,6 +1,6 @@
 --- crates/zed/src/main.rs
 +++ crates/zed/src/main.rs
-@@ -1159,7 +1159,6 @@
+@@ -1159,8 +1159,7 @@
              wait,
              wsl,
              open_behavior,
