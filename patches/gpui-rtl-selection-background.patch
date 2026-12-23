@@ -1,6 +1,6 @@
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
-@@ -789,6 +789,20 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
+@@ -789,6 +789,21 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
      decoration_runs
          .iter()
          .any(|run| run.background_color.is_some())
@@ -38,7 +38,7 @@
 -                            current_background = None;
 -                        }
 +                        current_background = None;
-@@ -868,31 +875,13 @@ fn paint_line_background(
+@@ -868,33 +875,16 @@ fn paint_line_background(
 -                let mut finished_background: Option<(Point<Pixels>, Hsla)> = None;
 -                if glyph.index >= run_end {
 -                    let mut style_run = decoration_runs.next();
@@ -85,7 +85,7 @@
                  }
  
                  if let Some((mut background_origin, background_color)) = finished_background {
-@@ -941,1 +930,31 @@
+@@ -941,1 +930,37 @@
 +#[cfg(test)]
 +mod rtl_background_tests {
 +    use super::*;
