@@ -1,14 +1,9 @@
 --- a/crates/markdown/src/markdown.rs
 +++ b/crates/markdown/src/markdown.rs
-@@
--    ImageFormat, ImageSource, InputHandler, KeyContext, Length, MouseButton, MouseDownEvent,
-+    ImageFormat, ImageSource, InputHandler, KeyContext, Length, MouseButton, MouseDownEvent,
-     MouseEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, Stateful,
-     StrikethroughStyle, StyleRefinement, StyledImage, StyledText, Subscription, Task, TextAlign,
-     TextLayout, TextRun, TextStyle, TextStyleRefinement, UTF16Selection, WrappedLineLayout,
+@@ -41,1 +41,1 @@
 -    actions, canvas, img, point, quad, relative, size,
 +    TextDirection, actions, canvas, img, natural_text_direction, point, quad, relative, size,
-@@
+@@ -2920,5 +2920,11 @@
                          MarkdownTag::Paragraph => {
                              let text_align_override = builder
                                  .table
@@ -21,7 +16,7 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
-@@
+@@ -2932,5 +2938,11 @@
                          MarkdownTag::Heading { level, .. } => {
                              let text_align_override = builder
                                  .table
@@ -34,11 +29,9 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
-@@
- fn alignment_to_text_align(alignment: Alignment) -> Option<TextAlign> {
-@@
+@@ -3971,2 +3983,28 @@
  }
-+
+ 
 +/// Align each rendered Markdown text block using its first strong Unicode
 +/// directional character. Inline code is ignored so identifiers do not
 +/// determine the direction of their surrounding prose.
@@ -70,5 +63,6 @@
 +        assert_eq!(markdown_text_align("`code` العربية"), TextAlign::Right);
 +    }
 +}
- 
++
  // The contents of loose list items are wrapped in a paragraph, so their task
+ // marker follows `Start(Paragraph)` rather than `Start(Item)`.
