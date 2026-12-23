@@ -1,6 +1,8 @@
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
-@@ -792,6 +792,20 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
+@@ -789,6 +789,20 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
+     decoration_runs
+         .iter()
          .any(|run| run.background_color.is_some())
  }
  
@@ -20,9 +22,7 @@
 +}
 +
  fn paint_line_background(
-@@ -805,9 +819,7 @@ fn paint_line_background(
-     window: &mut Window,
- ) -> Result<()> {
+@@ -805,7 +819,5 @@ fn paint_line_background(
      window.paint_layer(|window| {
 -        let mut decoration_runs = decoration_runs.iter();
          let mut wraps = wrap_boundaries.iter().peekable();
@@ -30,10 +30,7 @@
          let mut current_background: Option<(Point<Pixels>, Hsla)> = None;
          let text_system = window.text_system().clone();
          let mut glyph_origin = point(
-@@ -835,11 +847,7 @@ fn paint_line_background(
-                             },
-                             *background_color,
-                         ));
+@@ -847,6 +859,1 @@ fn paint_line_background(
 -                        if glyph.index < run_end {
 -                            background_origin.x = origin.x;
 -                            background_origin.y += line_height;
@@ -41,13 +38,7 @@
 -                            current_background = None;
 -                        }
 +                        current_background = None;
-                     }
- 
-                     glyph_origin.x = aligned_origin_x(
-@@ -870,33 +878,21 @@ fn paint_line_background(
-                     anchor_position = glyph.position.x;
-                 }
- 
+@@ -868,31 +875,13 @@ fn paint_line_background(
 -                let mut finished_background: Option<(Point<Pixels>, Hsla)> = None;
 -                if glyph.index >= run_end {
 -                    let mut style_run = decoration_runs.next();
@@ -94,7 +85,7 @@
                  }
  
                  if let Some((mut background_origin, background_color)) = finished_background {
-@@ -940,0 +936,30 @@
+@@ -941,1 +930,31 @@
 +#[cfg(test)]
 +mod rtl_background_tests {
 +    use super::*;
@@ -102,18 +93,23 @@
 +    #[test]
 +    fn background_lookup_uses_logical_byte_indices() {
 +        let first = Hsla::white();
-+        let second = Hsla::black();
++        let second = Hsla {
++            h: 0.0,
++            s: 0.0,
++            l: 0.0,
++            a: 1.0,
++        };
 +        let runs = [
 +            DecorationRun {
 +                len: 2,
-+                color: Hsla::black(),
++                color: second,
 +                background_color: Some(first),
 +                underline: None,
 +                strikethrough: None,
 +            },
 +            DecorationRun {
 +                len: 3,
-+                color: Hsla::black(),
++                color: second,
 +                background_color: Some(second),
 +                underline: None,
 +                strikethrough: None,
@@ -126,3 +122,4 @@
 +        assert_eq!(background_for_glyph(&runs, 5), None);
 +    }
 +}
+ fn aligned_origin_x(
