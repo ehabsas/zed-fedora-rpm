@@ -212,11 +212,15 @@ jobs:
           } > release-assets/BUILDINFO
           (
             cd release-assets
-            find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS
+            CHECKSUMS_TMP="$(mktemp)"
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > "${CHECKSUMS_TMP}"
+            mv "${CHECKSUMS_TMP}" SHA256SUMS
             sha256sum --check SHA256SUMS
           )
-          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Create or update the GitHub pre-release
         env:
