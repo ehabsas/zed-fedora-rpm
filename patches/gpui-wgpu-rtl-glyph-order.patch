@@ -5,6 +5,7 @@
 +        let line_is_rtl = line.rtl;
 @@ -756,11 +757,22 @@
 -        let Some(layout) = layout_lines.first() else {
++        let Some(mut layout) = layout_lines.pop() else {
              return LineLayout {
                  font_size,
                  width: Pixels::ZERO,
@@ -26,6 +27,7 @@
 +            }
 +        }
 +
+         let missing_glyphs = self.missing_glyph_sink.as_ref().map(|_| {
 @@ -1427,2 +1439,24 @@
 +    #[test]
 +    fn rtl_layout_returns_glyph_clusters_in_visual_order() -> Result<()> {
