@@ -1,0 +1,132 @@
+--- crates/gpui/src/text_system/line.rs
++++ crates/gpui/src/text_system/line.rs
+@@ -792,6 +792,20 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
+         .any(|run| run.background_color.is_some())
+ }
+ 
++/// Finds a decoration background by the glyph's logical byte index. Glyphs in
++/// an RTL line are stored in visual order, so their byte indices are not
++/// necessarily increasing.
++fn background_for_glyph(decoration_runs: &[DecorationRun], glyph_index: usize) -> Option<Hsla> {
++    let mut start = 0;
++    for run in decoration_runs {
++        let end = start + run.len as usize;
++        if (start..end).contains(&glyph_index) {
++            return run.background_color;
++        }
++        start = end;
++    }
++    None
++}
++
+ fn paint_line_background(
+@@ -805,9 +819,7 @@ fn paint_line_background(
+     window: &mut Window,
+ ) -> Result<()> {
+     window.paint_layer(|window| {
+-        let mut decoration_runs = decoration_runs.iter();
+         let mut wraps = wrap_boundaries.iter().peekable();
+-        let mut run_end = 0;
+         let mut current_background: Option<(Point<Pixels>, Hsla)> = None;
+         let text_system = window.text_system().clone();
+         let mut glyph_origin = point(
+@@ -835,11 +847,7 @@ fn paint_line_background(
+                             },
+                             *background_color,
+                         ));
+-                        if glyph.index < run_end {
+-                            background_origin.x = origin.x;
+-                            background_origin.y += line_height;
+-                        } else {
+-                            current_background = None;
+-                        }
++                        current_background = None;
+                     }
+ 
+                     glyph_origin.x = aligned_origin_x(
+@@ -870,33 +878,21 @@ fn paint_line_background(
+                     anchor_position = glyph.position.x;
+                 }
+ 
+-                let mut finished_background: Option<(Point<Pixels>, Hsla)> = None;
+-                if glyph.index >= run_end {
+-                    let mut style_run = decoration_runs.next();
+-
+-                    // ignore style runs that apply to a partial glyph
+-                    while let Some(run) = style_run {
+-                        if glyph.index < run_end + (run.len as usize) {
+-                            break;
+-                        }
+-                        run_end += run.len as usize;
+-                        style_run = decoration_runs.next();
+-                    }
+-
+-                    if let Some(style_run) = style_run {
+-                        if let Some((_, background_color)) = &mut current_background
+-                            && style_run.background_color.as_ref() != Some(background_color)
+-                        {
+-                            finished_background = current_background.take();
+-                        }
+-                        if let Some(run_background) = style_run.background_color {
+-                            current_background.get_or_insert((
+-                                point(glyph_origin.x, glyph_origin.y),
+-                                run_background,
+-                            ));
+-                        }
+-                        run_end += style_run.len as usize;
+-                    } else {
+-                        run_end = layout.len;
+-                        finished_background = current_background.take();
+-                    }
++                let glyph_background = background_for_glyph(decoration_runs, glyph.index);
++                let mut finished_background = None;
++                if current_background
++                    .as_ref()
++                    .is_some_and(|(_, current)| Some(*current) != glyph_background)
++                {
++                    finished_background = current_background.take();
++                }
++                if current_background.is_none()
++                    && let Some(background) = glyph_background
++                {
++                    current_background =
++                        Some((point(glyph_origin.x, glyph_origin.y), background));
+                 }
+ 
+                 if let Some((mut background_origin, background_color)) = finished_background {
+@@ -936,3 +932,36 @@ fn paint_line_background(
+         Ok(())
+     })
+ }
++
++#[cfg(test)]
++mod rtl_background_tests {
++    use super::*;
++
++    #[test]
++    fn background_lookup_uses_logical_byte_indices() {
++        let first = Hsla::white();
++        let second = Hsla::black();
++        let runs = [
++            DecorationRun {
++                len: 2,
++                color: Hsla::black(),
++                background_color: Some(first),
++                underline: None,
++                strikethrough: None,
++            },
++            DecorationRun {
++                len: 3,
++                color: Hsla::black(),
++                background_color: Some(second),
++                underline: None,
++                strikethrough: None,
++            },
++        ];
++
++        // RTL glyph iteration may visit byte index 4 before byte index 0.
++        assert_eq!(background_for_glyph(&runs, 4), Some(second));
++        assert_eq!(background_for_glyph(&runs, 0), Some(first));
++        assert_eq!(background_for_glyph(&runs, 5), None);
++    }
++}

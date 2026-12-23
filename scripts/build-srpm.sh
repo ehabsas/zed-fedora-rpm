@@ -54,6 +54,9 @@ install -m 0644 /work/patches/zed-editor-rtl-navigation.patch "${TOPDIR}/SOURCES
 install -m 0644 /work/patches/zed-editor-rtl-movement.patch "${TOPDIR}/SOURCES/zed-editor-rtl-movement.patch"
 install -m 0644 /work/patches/gpui-wgpu-rtl-glyph-order.patch "${TOPDIR}/SOURCES/gpui-wgpu-rtl-glyph-order.patch"
 install -m 0644 /work/patches/markdown-preview-bidi-alignment.patch "${TOPDIR}/SOURCES/markdown-preview-bidi-alignment.patch"
+install -m 0644 /work/patches/gpui-rtl-selection-background.patch "${TOPDIR}/SOURCES/gpui-rtl-selection-background.patch"
+install -m 0644 /work/patches/zed-cli-restore-window.patch "${TOPDIR}/SOURCES/zed-cli-restore-window.patch"
+install -m 0644 /work/patches/zed-search-input-rtl.patch "${TOPDIR}/SOURCES/zed-search-input-rtl.patch"
 rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 # Exercise %prep to verify the normalized archive root and deterministic Git snapshot.
 rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"

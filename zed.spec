@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        14%{?dist}
+Release:        15%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -16,6 +16,9 @@ Patch3:         zed-editor-rtl-navigation.patch
 Patch4:         zed-editor-rtl-movement.patch
 Patch5:         gpui-wgpu-rtl-glyph-order.patch
 Patch6:         markdown-preview-bidi-alignment.patch
+Patch7:         gpui-rtl-selection-background.patch
+Patch8:         zed-cli-restore-window.patch
+Patch9:         zed-search-input-rtl.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -66,6 +69,8 @@ interface, integrated with Fedora's RPM and desktop environments.
 %patch -P 4 -p0
 %patch -P 3 -p0
 %patch -P 6 -p1
+%patch -P 8 -p0
+%patch -P 9 -p0
 
 # Backport the upstream community RTL cursor fix to the exact GPUI revision
 # pinned by Zed v%{version}; keep the dependency source pinned and auditable.
@@ -87,6 +92,7 @@ grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH1}
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH2}
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH5}
+patch --batch --forward -p0 -d vendor/gpui < %{PATCH7}
 
 # Override the pinned Git dependency with our patched, vendored checkout.
 cat >> Cargo.toml <<'EOF'
@@ -133,6 +139,9 @@ grep -Fq 'natural_text_direction' vendor/gpui/crates/gpui/src/text_system.rs
 grep -Fq 'visual_left' crates/editor/src/movement.rs
 grep -Fq 'movement::visual_left' crates/editor/src/navigation.rs
 grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
+grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
+grep -Fq 'natural_text_direction' crates/search/src/buffer_search.rs
+! grep -Fq 'env.is_none()' crates/zed/src/main.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
 grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
@@ -188,6 +197,11 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-15
+- Paint RTL selection backgrounds using visual glyph order and logical byte ranges.
+- Align Arabic search and replacement inputs using their first strong character.
+- Reuse restored windows for CLI file opens even when environment overrides are present.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-14
 - Align Markdown preview text blocks by their first strong Unicode direction.
 - Ignore inline code when choosing the surrounding prose direction.

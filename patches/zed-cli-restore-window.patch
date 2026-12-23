@@ -1,0 +1,25 @@
+--- crates/zed/src/main.rs
++++ crates/zed/src/main.rs
+@@ -1159,7 +1159,6 @@
+             wait,
+             wsl,
+             open_behavior,
+             dev_container,
+-            env,
+             cwd,
+             ..
+         } = request
+@@ -1200,10 +1199,10 @@
+         Some(Self {
+             paths: requested,
+             reuses_windows: !paths.is_empty()
+                 && diff_paths.is_empty()
+                 && !dev_container
+-                && env.is_none()
++                // Environment overrides are passed to the opened project; they
++                // do not require opening a second window during session restore.
+                 && matches!(
+                     open_behavior,
+                     cli::OpenBehavior::Default | cli::OpenBehavior::ExistingWindow
+                 ),
+         })
