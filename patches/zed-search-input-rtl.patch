@@ -1,17 +1,10 @@
 --- crates/search/src/buffer_search.rs
 +++ crates/search/src/buffer_search.rs
-@@ -22,5 +22,6 @@
- use gpui::{
-     App, ClickEvent, Context, Entity, EventEmitter, Focusable, InteractiveElement as _,
-     IntoElement, KeyContext, ParentElement as _, Render, ScrollHandle, Styled, Subscription, Task,
+@@ -25,1 +25,2 @@
 -    TaskExt, WeakEntity, Window, div,
 +    TaskExt, TextAlign, TextDirection, TextStyleRefinement, WeakEntity, Window, div,
 +    natural_text_direction,
- };
-@@ -62,4 +62,19 @@ pub fn init(cx: &mut App) {
-         .detach();
- }
- 
+@@ -67,1 +67,16 @@
 +fn update_search_input_direction(editor: &Entity<Editor>, cx: &mut Context<BufferSearchBar>) {
 +    let text = editor.read(cx).text(cx);
 +    let text_align = match natural_text_direction(&text) {
