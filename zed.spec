@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        11%{?dist}
+Release:        12%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -75,6 +75,13 @@ curl --proto '=https' --tlsv1.2 -sSfL \
 tar -xzf /tmp/gpui-%{gpui_rtl_rev}.tar.gz \
     --strip-components=1 -C vendor/gpui
 rm -f /tmp/gpui-%{gpui_rtl_rev}.tar.gz
+# This is a nested, independently versioned Cargo workspace. The Zed source
+# archive has no enclosing GPUI checkout, so explicitly restore GPUI's own
+# workspace root; otherwise Cargo incorrectly inherits dependencies/lints
+# from Zed's workspace when resolving the local path override.
+sed -i '/^\[package\]$/a workspace = "../.."' \
+    vendor/gpui/crates/gpui/Cargo.toml
+grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH1}
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH2}
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH5}
@@ -119,6 +126,7 @@ grep -Fq 'visual_left' crates/editor/src/movement.rs
 grep -Fq 'movement::visual_left' crates/editor/src/navigation.rs
 grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
+grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
 test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00Z"
@@ -172,6 +180,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-12
+- Keep the patched GPUI crate attached to its own nested Cargo workspace.
+- Prevent Cargo from inheriting missing dependencies and lints from Zed's workspace.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-11
 - Return Linux RTL glyph clusters in visual order before GPUI wraps and paints them.
 - Add an Arabic combining-mark regression test for the WGPU text backend.
