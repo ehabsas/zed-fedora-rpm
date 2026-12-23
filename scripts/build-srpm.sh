@@ -47,6 +47,7 @@ printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 )
 
 cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
+# Keep this explicit source list in sync with Patch0..Patch9 in zed.spec.
 install -m 0644 /work/patches/zed-editor-rtl-cursor.patch "${TOPDIR}/SOURCES/zed-editor-rtl-cursor.patch"
 install -m 0644 /work/patches/gpui-rtl-cursor.patch "${TOPDIR}/SOURCES/gpui-rtl-cursor.patch"
 install -m 0644 /work/patches/gpui-rtl-direction.patch "${TOPDIR}/SOURCES/gpui-rtl-direction.patch"
