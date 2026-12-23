@@ -94,7 +94,7 @@
                  }
  
                  if let Some((mut background_origin, background_color)) = finished_background {
-@@ -936,0 +932,30 @@
+@@ -940,0 +936,30 @@
 +#[cfg(test)]
 +mod rtl_background_tests {
 +    use super::*;

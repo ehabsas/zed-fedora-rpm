@@ -1,12 +1,14 @@
 --- crates/search/src/buffer_search.rs
 +++ crates/search/src/buffer_search.rs
-@@ -19,3 +19,4 @@
+@@ -22,5 +22,6 @@
+ use gpui::{
+     App, ClickEvent, Context, Entity, EventEmitter, Focusable, InteractiveElement as _,
      IntoElement, KeyContext, ParentElement as _, Render, ScrollHandle, Styled, Subscription, Task,
 -    TaskExt, WeakEntity, Window, div,
 +    TaskExt, TextAlign, TextDirection, TextStyleRefinement, WeakEntity, Window, div,
 +    natural_text_direction,
  };
-@@ -62,6 +63,23 @@ pub fn init(cx: &mut App) {
+@@ -62,6 +62,21 @@ pub fn init(cx: &mut App) {
          .detach();
  }
  
@@ -26,7 +28,7 @@
 +}
 +
  pub struct BufferSearchBar {
-@@ -1416,6 +1433,7 @@
+@@ -1416,6 +1432,7 @@
              editor::EditorEvent::Focused => self.query_editor_focused = true,
              editor::EditorEvent::Blurred => self.query_editor_focused = false,
              editor::EditorEvent::Edited { .. } => {
@@ -34,7 +36,7 @@
                  self.smartcase(window, cx);
                  self.clear_matches(window, cx);
                  let search = self.update_matches(false, true, window, cx);
-@@ -1432,12 +1450,13 @@
+@@ -1439,12 +1456,13 @@
      fn on_replacement_editor_event(
          &mut self,
 -        _: Entity<Editor>,
