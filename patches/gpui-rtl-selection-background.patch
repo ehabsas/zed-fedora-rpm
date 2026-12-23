@@ -94,11 +94,7 @@
                  }
  
                  if let Some((mut background_origin, background_color)) = finished_background {
-@@ -936,3 +932,36 @@ fn paint_line_background(
-         Ok(())
-     })
- }
-+
+@@ -936,0 +932,30 @@
 +#[cfg(test)]
 +mod rtl_background_tests {
 +    use super::*;

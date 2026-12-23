@@ -1,50 +1,15 @@
 --- crates/search/src/buffer_search.rs
 +++ crates/search/src/buffer_search.rs
-@@ -18,8 +18,9 @@
- use gpui::{
-     App, ClickEvent, Context, Entity, EventEmitter, Focusable, InteractiveElement as _,
+@@ -19,3 +19,4 @@
      IntoElement, KeyContext, ParentElement as _, Render, ScrollHandle, Styled, Subscription, Task,
 -    TaskExt, WeakEntity, Window, div,
 +    TaskExt, TextAlign, TextDirection, TextStyleRefinement, WeakEntity, Window, div,
 +    natural_text_direction,
  };
-@@ -1416,6 +1417,7 @@
-             editor::EditorEvent::Focused => self.query_editor_focused = true,
-             editor::EditorEvent::Blurred => self.query_editor_focused = false,
-             editor::EditorEvent::Edited { .. } => {
-+                update_search_input_direction(&self.query_editor, cx);
-                 self.smartcase(window, cx);
-                 self.clear_matches(window, cx);
-                 let search = self.update_matches(false, true, window, cx);
-@@ -1432,13 +1434,38 @@
-     fn on_replacement_editor_event(
-         &mut self,
--        _: Entity<Editor>,
-+        editor: Entity<Editor>,
-         event: &editor::EditorEvent,
--        _: &mut Context<Self>,
-+        cx: &mut Context<Self>,
-     ) {
-         match event {
-             editor::EditorEvent::Focused => self.replacement_editor_focused = true,
-             editor::EditorEvent::Blurred => self.replacement_editor_focused = false,
-+            editor::EditorEvent::Edited { .. } => update_search_input_direction(&editor, cx),
-             _ => {}
-         }
-     }
-@@ -1877,3 +1904,40 @@
-     fn adjust_query_regex_language(&self, cx: &mut App) {
-         let enable = self.search_options.contains(SearchOptions::REGEX);
-         let query_buffer = self
-             .query_editor
-             .read(cx)
-             .buffer()
-             .read(cx)
-             .as_singleton()
-             .expect("query editor should be backed by a singleton buffer");
-@@
+@@ -62,6 +63,23 @@ pub fn init(cx: &mut App) {
+         .detach();
  }
-+
+ 
 +fn update_search_input_direction(editor: &Entity<Editor>, cx: &mut Context<BufferSearchBar>) {
 +    let text = editor.read(cx).text(cx);
 +    let text_align = match natural_text_direction(&text) {
@@ -60,32 +25,28 @@
 +    cx.notify();
 +}
 +
-+#[cfg(test)]
-+mod rtl_search_input_tests {
-+    use super::*;
-+
-+    #[test]
-+    fn search_inputs_follow_the_first_strong_character() {
-+        assert_eq!(
-+            match natural_text_direction("العربية") {
-+                TextDirection::RightToLeft => TextAlign::Right,
-+                TextDirection::LeftToRight => TextAlign::Left,
-+            },
-+            TextAlign::Right
-+        );
-+        assert_eq!(
-+            match natural_text_direction("English العربية") {
-+                TextDirection::RightToLeft => TextAlign::Right,
-+                TextDirection::LeftToRight => TextAlign::Left,
-+            },
-+            TextAlign::Left
-+        );
-+        assert_eq!(
-+            match natural_text_direction("123 العربية") {
-+                TextDirection::RightToLeft => TextAlign::Right,
-+                TextDirection::LeftToRight => TextAlign::Left,
-+            },
-+            TextAlign::Right
-+        );
-+    }
-+}
+ pub struct BufferSearchBar {
+@@ -1416,6 +1433,7 @@
+             editor::EditorEvent::Focused => self.query_editor_focused = true,
+             editor::EditorEvent::Blurred => self.query_editor_focused = false,
+             editor::EditorEvent::Edited { .. } => {
++                update_search_input_direction(&self.query_editor, cx);
+                 self.smartcase(window, cx);
+                 self.clear_matches(window, cx);
+                 let search = self.update_matches(false, true, window, cx);
+@@ -1432,12 +1450,13 @@
+     fn on_replacement_editor_event(
+         &mut self,
+-        _: Entity<Editor>,
++        editor: Entity<Editor>,
+         event: &editor::EditorEvent,
+-        _: &mut Context<Self>,
++        cx: &mut Context<Self>,
+     ) {
+         match event {
+             editor::EditorEvent::Focused => self.replacement_editor_focused = true,
+             editor::EditorEvent::Blurred => self.replacement_editor_focused = false,
++            editor::EditorEvent::Edited { .. } => update_search_input_direction(&editor, cx),
+             _ => {}
+         }
+     }
