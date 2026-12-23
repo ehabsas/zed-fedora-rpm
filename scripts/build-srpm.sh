@@ -55,7 +55,7 @@ rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 
 # CI can opt into compiling and running GPUI's RTL text-system regressions.
 if [[ "${RUN_RTL_TESTS:-0}" == "1" ]]; then
-  bash /work/scripts/test-gpui-rtl.sh "${TOPDIR}/BUILD/zed-${VERSION}"
+  bash /work/scripts/test-gpui-rtl.sh "${TOPDIR}/BUILD/zed-${VERSION}-build/zed-${VERSION}"
 fi
 mapfile -t SRPMS < <(find "${TOPDIR}/SRPMS" -maxdepth 1 -type f -name "zed-${VERSION}-${RELEASE}*.src.rpm" -size +0c)
 if [[ "${#SRPMS[@]}" -ne 1 ]]; then
