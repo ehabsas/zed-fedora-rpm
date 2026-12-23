@@ -3,12 +3,12 @@
 @@ -41,1 +41,1 @@
 -    actions, canvas, img, point, quad, relative, size,
 +    TextDirection, actions, canvas, img, natural_text_direction, point, quad, relative, size,
-@@ -2920,5 +2920,11 @@
+@@ -2919,26 +2919,38 @@
+                         }
                          MarkdownTag::Paragraph => {
                              let text_align_override = builder
                                  .table
                                  .current_cell_alignment()
--                                .and_then(alignment_to_text_align);
 +                                .and_then(alignment_to_text_align)
 +                                .or_else(|| {
 +                                    parsed_markdown
@@ -16,12 +16,18 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
-@@ -2932,5 +2938,11 @@
+-                                .and_then(alignment_to_text_align);
+                             self.push_markdown_paragraph(
+                                 &mut builder,
+                                 range,
+                                 markdown_end,
+                                 text_align_override,
+                             );
+                         }
                          MarkdownTag::Heading { level, .. } => {
                              let text_align_override = builder
                                  .table
                                  .current_cell_alignment()
--                                .and_then(alignment_to_text_align);
 +                                .and_then(alignment_to_text_align)
 +                                .or_else(|| {
 +                                    parsed_markdown
@@ -29,7 +35,23 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
-@@ -3970,3 +3982,35 @@
+-                                .and_then(alignment_to_text_align);
+                             self.push_markdown_heading(
+                                 &mut builder,
+                                 *level,
+                                 range,
+                                 markdown_end,
+                                 text_align_override,
+                             );
+                         }
+@@ -3963,12 +3975,44 @@
+ fn alignment_to_text_align(alignment: Alignment) -> Option<TextAlign> {
+     match alignment {
+         Alignment::Left => Some(TextAlign::Left),
+         Alignment::Center => Some(TextAlign::Center),
+         Alignment::Right => Some(TextAlign::Right),
+         Alignment::None => None,
+     }
  }
  
 +/// Align each rendered Markdown text block using its first strong Unicode
@@ -66,3 +88,4 @@
 +
  // The contents of loose list items are wrapped in a paragraph, so their task
  // marker follows `Start(Paragraph)` rather than `Start(Item)`.
+ fn task_list_marker_for_item(
