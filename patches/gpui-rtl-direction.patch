@@ -1,6 +1,6 @@
 --- crates/gpui/src/text_system.rs
 +++ crates/gpui/src/text_system.rs
-@@ -1642,3 +1642,52 @@ mod missing_glyph_tests {
+@@ -1642,3 +1642,53 @@ mod missing_glyph_tests {
          MissingGlyph::new(grapheme.into(), FallbackFontClass::Proportional)
      }
  }
@@ -33,7 +33,8 @@
 +        }
 +    }
 +    TextDirection::LeftToRight
-+}+
++}
++
 +#[cfg(test)]
 +mod rtl_direction_tests {
 +    use super::*;
