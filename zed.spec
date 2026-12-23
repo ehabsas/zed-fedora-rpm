@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        13%{?dist}
+Release:        14%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -15,6 +15,7 @@ Patch2:         gpui-rtl-direction.patch
 Patch3:         zed-editor-rtl-navigation.patch
 Patch4:         zed-editor-rtl-movement.patch
 Patch5:         gpui-wgpu-rtl-glyph-order.patch
+Patch6:         markdown-preview-bidi-alignment.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -64,6 +65,7 @@ interface, integrated with Fedora's RPM and desktop environments.
 %patch -P 0 -p0
 %patch -P 4 -p0
 %patch -P 3 -p0
+%patch -P 6 -p1
 
 # Backport the upstream community RTL cursor fix to the exact GPUI revision
 # pinned by Zed v%{version}; keep the dependency source pinned and auditable.
@@ -186,6 +188,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-14
+- Align Markdown preview text blocks by their first strong Unicode direction.
+- Ignore inline code when choosing the surrounding prose direction.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-13
 - Override every direct GPUI workspace dependency with the same vendored checkout.
 - Prevent duplicate Git and local instances of GPUI support crates in Cargo's graph.
