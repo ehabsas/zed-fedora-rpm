@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: zed-arabic-rtl-rc-${{ github.ref }}
+  group: zed-arabic-rtl-rc-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
