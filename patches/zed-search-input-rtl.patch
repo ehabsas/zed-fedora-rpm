@@ -8,7 +8,7 @@
 +    TaskExt, TextAlign, TextDirection, TextStyleRefinement, WeakEntity, Window, div,
 +    natural_text_direction,
  };
-@@ -62,6 +62,21 @@ pub fn init(cx: &mut App) {
+@@ -62,4 +62,19 @@ pub fn init(cx: &mut App) {
          .detach();
  }
  
