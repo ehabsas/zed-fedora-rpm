@@ -44,16 +44,7 @@
                                  text_align_override,
                              );
                          }
-@@ -3964,11 +3976,43 @@
- fn alignment_to_text_align(alignment: Alignment) -> Option<TextAlign> {
-     match alignment {
-         Alignment::Left => Some(TextAlign::Left),
-         Alignment::Center => Some(TextAlign::Center),
-         Alignment::Right => Some(TextAlign::Right),
-         Alignment::None => None,
-     }
- }
- 
+@@ -10045,0 +10057,31 @@
 +/// Align each rendered Markdown text block using its first strong Unicode
 +/// directional character. Inline code is ignored so identifiers do not
 +/// determine the direction of their surrounding prose.
@@ -85,7 +76,3 @@
 +        assert_eq!(markdown_text_align("`code` العربية"), TextAlign::Right);
 +    }
 +}
-+
- // The contents of loose list items are wrapped in a paragraph, so their task
- // marker follows `Start(Paragraph)` rather than `Start(Item)`.
- fn task_list_marker_for_item(
