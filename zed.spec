@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        10%{?dist}
+Release:        11%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -14,6 +14,7 @@ Patch1:         gpui-rtl-cursor.patch
 Patch2:         gpui-rtl-direction.patch
 Patch3:         zed-editor-rtl-navigation.patch
 Patch4:         zed-editor-rtl-movement.patch
+Patch5:         gpui-wgpu-rtl-glyph-order.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -76,6 +77,7 @@ tar -xzf /tmp/gpui-%{gpui_rtl_rev}.tar.gz \
 rm -f /tmp/gpui-%{gpui_rtl_rev}.tar.gz
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH1}
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH2}
+patch --batch --forward -p0 -d vendor/gpui < %{PATCH5}
 
 # Override the pinned Git dependency with our patched, vendored checkout.
 cat >> Cargo.toml <<'EOF'
@@ -115,6 +117,7 @@ grep -Fq 'right_to_left_x_range_for_index' vendor/gpui/crates/gpui/src/text_syst
 grep -Fq 'natural_text_direction' vendor/gpui/crates/gpui/src/text_system.rs
 grep -Fq 'visual_left' crates/editor/src/movement.rs
 grep -Fq 'movement::visual_left' crates/editor/src/navigation.rs
+grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
@@ -169,6 +172,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-11
+- Return Linux RTL glyph clusters in visual order before GPUI wraps and paints them.
+- Add an Arabic combining-mark regression test for the WGPU text backend.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-10
 - Add visual arrow and word navigation for paragraphs whose first strong character is RTL.
 - Preserve the existing logical Backspace/Delete behavior; mixed-direction runs remain limited.

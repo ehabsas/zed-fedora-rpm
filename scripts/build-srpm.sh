@@ -52,6 +52,7 @@ install -m 0644 /work/patches/gpui-rtl-cursor.patch "${TOPDIR}/SOURCES/gpui-rtl-
 install -m 0644 /work/patches/gpui-rtl-direction.patch "${TOPDIR}/SOURCES/gpui-rtl-direction.patch"
 install -m 0644 /work/patches/zed-editor-rtl-navigation.patch "${TOPDIR}/SOURCES/zed-editor-rtl-navigation.patch"
 install -m 0644 /work/patches/zed-editor-rtl-movement.patch "${TOPDIR}/SOURCES/zed-editor-rtl-movement.patch"
+install -m 0644 /work/patches/gpui-wgpu-rtl-glyph-order.patch "${TOPDIR}/SOURCES/gpui-wgpu-rtl-glyph-order.patch"
 rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 # Exercise %prep to verify the normalized archive root and deterministic Git snapshot.
 rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"

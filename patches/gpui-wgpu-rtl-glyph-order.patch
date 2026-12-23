@@ -1,0 +1,62 @@
+--- crates/gpui_wgpu/src/cosmic_text_system.rs
++++ crates/gpui_wgpu/src/cosmic_text_system.rs
+@@ -736,8 +736,9 @@
+         let line = ShapeLine::new(
+             &mut self.font_system,
+             text,
+             &attrs_list,
+             cosmic_text::Shaping::Advanced,
+             4,
+         );
++        let line_is_rtl = line.rtl;
+         let mut layout_lines = Vec::with_capacity(1);
+@@ -756,11 +757,22 @@
+-        let Some(layout) = layout_lines.first() else {
++        let Some(mut layout) = layout_lines.pop() else {
+             return LineLayout {
+                 font_size,
+                 width: Pixels::ZERO,
+                 ascent: Pixels::ZERO,
+                 descent: Pixels::ZERO,
+                 runs: Vec::new(),
+                 len: text.len(),
+             };
+         };
+ 
++        if line_is_rtl {
++            // cosmic-text lays a right-to-left line out from its right edge, so
++            // its glyphs come back in right-to-left order. GPUI's wrapping and
++            // painting expect visual order, left to right. Reverse the
++            // clusters, keeping each cluster's glyphs in order.
++            layout.glyphs.reverse();
++            for cluster in layout.glyphs.chunk_by_mut(|a, b| a.start == b.start) {
++                cluster.reverse();
++            }
++        }
++
+@@ -1425,3 +1436,25 @@
+         Ok(text_system.layout_line(text, gpui::px(14.0), &runs))
+     }
+ 
++    #[test]
++    fn rtl_layout_returns_glyph_clusters_in_visual_order() -> Result<()> {
++        let text_system = CosmicTextSystem::new("DejaVu Sans");
++        let text = "سَلَامٌ";
++        let font_id = text_system.font_id(&gpui::font("DejaVu Sans"))?;
++        let runs = [FontRun {
++            len: text.len(),
++            font_id,
++        }];
++        let layout = text_system.layout_line(text, gpui::px(16.0), &runs);
++        let mut clusters = Vec::new();
++        for glyph in layout.runs.iter().flat_map(|run| &run.glyphs) {
++            if clusters.last().map_or(true, |(index, _)| *index != glyph.index) {
++                clusters.push((glyph.index, glyph.position.x));
++            }
++        }
++        assert!(!clusters.is_empty());
++        assert!(clusters.windows(2).all(|pair| pair[0].1 <= pair[1].1));
++        assert!(clusters.windows(2).any(|pair| pair[0].0 > pair[1].0));
++        Ok(())
++    }
++
