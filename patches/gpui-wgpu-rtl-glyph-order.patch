@@ -3,7 +3,7 @@
 @@ -743,1 +743,2 @@
          let mut layout_lines = Vec::with_capacity(1);
 +        let line_is_rtl = line.rtl;
-@@ -756,11 +757,22 @@
+@@ -756,12 +757,23 @@
 -        let Some(layout) = layout_lines.first() else {
 +        let Some(mut layout) = layout_lines.pop() else {
              return LineLayout {
