@@ -1,6 +1,6 @@
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
-@@ -789,6 +789,21 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
+@@ -976,6 +991,21 @@ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
      decoration_runs
          .iter()
          .any(|run| run.background_color.is_some())
