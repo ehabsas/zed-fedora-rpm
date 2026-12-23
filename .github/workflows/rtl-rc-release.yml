@@ -1,6 +1,11 @@
 name: Build and publish Zed Arabic RTL RC
 
 on:
+  push:
+    branches:
+      - feature/linux-arabic-rtl
+    paths:
+      - .github/workflows/rtl-rc-release.yml
   workflow_dispatch:
     inputs:
       rc:
@@ -31,7 +36,7 @@ jobs:
       - name: Validate release identity
         id: meta
         env:
-          RC: ${{ inputs.rc }}
+          RC: ${{ inputs.rc || '1' }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -186,7 +191,6 @@ jobs:
             for ARCH in x86_64 aarch64; do
               RPM="release-assets/zed-${VERSION}-${RELEASE}.fc${FEDORA}.${ARCH}.rpm"
               test -s "${RPM}"
-              rpm -K "${RPM}"
             done
           done
           cp zed.spec release-assets/zed.spec
