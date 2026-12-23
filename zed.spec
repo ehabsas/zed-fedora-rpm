@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        9%{?dist}
+Release:        10%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -11,6 +11,8 @@ URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
 Patch0:         zed-editor-rtl-cursor.patch
 Patch1:         gpui-rtl-cursor.patch
+Patch2:         gpui-rtl-direction.patch
+Patch3:         zed-editor-rtl-navigation.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -58,6 +60,7 @@ interface, integrated with Fedora's RPM and desktop environments.
 %prep
 %autosetup -n zed-%{version} -N
 %patch -P 0 -p0
+%patch -P 3 -p0
 
 # Backport the upstream community RTL cursor fix to the exact GPUI revision
 # pinned by Zed v%{version}; keep the dependency source pinned and auditable.
@@ -70,6 +73,7 @@ tar -xzf /tmp/gpui-%{gpui_rtl_rev}.tar.gz \
     --strip-components=1 -C vendor/gpui
 rm -f /tmp/gpui-%{gpui_rtl_rev}.tar.gz
 patch --batch --forward -p0 -d vendor/gpui < %{PATCH1}
+patch --batch --forward -p0 -d vendor/gpui < %{PATCH2}
 
 # Override the pinned Git dependency with our patched, vendored checkout.
 cat >> Cargo.toml <<'EOF'
@@ -104,8 +108,11 @@ rustup toolchain install 1.100.0 --profile minimal \
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
 %check
-# Ensure the RTL cursor backport is present in the vendored GPUI dependency.
+# Ensure the RTL cursor and first-strong direction backports are present.
 grep -Fq 'right_to_left_x_range_for_index' vendor/gpui/crates/gpui/src/text_system/line.rs
+grep -Fq 'natural_text_direction' vendor/gpui/crates/gpui/src/text_system.rs
+grep -Fq 'visual_left' crates/editor/src/movement.rs
+grep -Fq 'movement::visual_left' crates/editor/src/navigation.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
@@ -160,6 +167,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-10
+- Add visual arrow and word navigation for paragraphs whose first strong character is RTL.
+- Preserve the existing logical Backspace/Delete behavior; mixed-direction runs remain limited.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
 - Fix right-to-left cursor placement and Arabic grapheme cursor rendering.
 - Backport the GPUI RTL cursor implementation with pinned source and tests.
