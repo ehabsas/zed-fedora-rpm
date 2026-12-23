@@ -29,7 +29,7 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
-@@ -3971,2 +3983,28 @@
+@@ -3970,3 +3982,33 @@
  }
  
 +/// Align each rendered Markdown text block using its first strong Unicode
