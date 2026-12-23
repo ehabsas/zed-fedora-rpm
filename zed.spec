@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        12%{?dist}
+Release:        13%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -91,6 +91,12 @@ cat >> Cargo.toml <<'EOF'
 
 [patch."https://github.com/zed-industries/gpui"]
 gpui = { path = "vendor/gpui/crates/gpui" }
+gpui_macros = { path = "vendor/gpui/crates/gpui_macros" }
+gpui_platform = { path = "vendor/gpui/crates/gpui_platform" }
+gpui_shared_string = { path = "vendor/gpui/crates/gpui_shared_string" }
+gpui_util = { path = "vendor/gpui/crates/gpui_util" }
+http_client = { path = "vendor/gpui/crates/http_client" }
+refineable = { path = "vendor/gpui/crates/refineable" }
 EOF
 
 # The upstream Linux bundler records the source revision with git. GitHub's
@@ -180,6 +186,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-13
+- Override every direct GPUI workspace dependency with the same vendored checkout.
+- Prevent duplicate Git and local instances of GPUI support crates in Cargo's graph.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-12
 - Keep the patched GPUI crate attached to its own nested Cargo workspace.
 - Prevent Cargo from inheriting missing dependencies and lints from Zed's workspace.
