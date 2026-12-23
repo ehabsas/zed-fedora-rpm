@@ -46,9 +46,11 @@ jobs:
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
           [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "release=${RELEASE}" >> "${GITHUB_OUTPUT}"
-          echo "tag=v${VERSION}-rtl-rc.${RC}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "version=${VERSION}"
+            echo "release=${RELEASE}"
+            echo "tag=v${VERSION}-rtl-rc.${RC}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Build SRPM and verify patched source preparation
         env:
@@ -128,16 +130,17 @@ jobs:
         run: |
           set -Eeuo pipefail
           OUT="${GITHUB_WORKSPACE}/rpms"
-          install -d "${OUT}" /root/rpmbuild
+          RPM_TOPDIR="$(rpm --eval '%{_topdir}')"
+          install -d "${OUT}" "${RPM_TOPDIR}"
           dnf -y install dnf-plugins-core rpm-build
           SRPM="$(find /tmp/zed-source -maxdepth 1 -type f -name '*.src.rpm' -print -quit)"
           test -s "${SRPM}"
           dnf -y builddep "${SRPM}"
           rpmbuild --rebuild "${SRPM}"
-          mapfile -t RPMS < <(find /root/rpmbuild/RPMS -type f -name 'zed-*.rpm' -size +0c)
+          mapfile -t RPMS < <(find "${RPM_TOPDIR}/RPMS" -type f -name 'zed-*.rpm' -size +0c)
           if [[ "${#RPMS[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one binary Zed RPM; found ${#RPMS[@]}"
-            find /root/rpmbuild/RPMS -type f -print
+            echo "::error::Expected exactly one binary Zed RPM; found ${#RPMS[@]} under ${RPM_TOPDIR}/RPMS"
+            find "${RPM_TOPDIR}/RPMS" -type f -print || true
             exit 1
           fi
           RPM="${RPMS[0]}"
@@ -179,7 +182,7 @@ jobs:
       - name: Prepare and verify release assets
         id: release
         env:
-          RC: ${{ inputs.rc }}
+          RC: ${{ inputs.rc || '1' }}
         shell: bash
         run: |
           set -Eeuo pipefail
