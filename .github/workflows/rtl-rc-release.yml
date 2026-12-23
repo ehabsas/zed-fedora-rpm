@@ -122,7 +122,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          install -d /work/rpms /root/rpmbuild
+          OUT="${GITHUB_WORKSPACE}/rpms"
+          install -d "${OUT}" /root/rpmbuild
           dnf -y install dnf-plugins-core rpm-build
           SRPM="$(find /tmp/zed-source -maxdepth 1 -type f -name '*.src.rpm' -print -quit)"
           test -s "${SRPM}"
@@ -136,20 +137,20 @@ jobs:
           fi
           RPM="${RPMS[0]}"
           rpm -K "${RPM}"
-          rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}" | tee /work/rpms/BUILDINFO
-          read -r NAME VERSION RELEASE RPM_ARCH < /work/rpms/BUILDINFO
+          rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}" | tee "${OUT}/BUILDINFO"
+          read -r NAME VERSION RELEASE RPM_ARCH < "${OUT}/BUILDINFO"
           [[ "${NAME}" == "zed" && "${VERSION}" == "$(rpm -qp --qf '%{VERSION}' "${SRPM}")" ]]
           [[ "${RPM_ARCH}" == "${ARCH}" ]]
           [[ "${RELEASE}" == *".fc${FEDORA}" ]]
-          install -m 0644 "${RPM}" /work/rpms/
-          printf 'Fedora: %s\nArchitecture: %s\n' "${FEDORA}" "${ARCH}" >> /work/rpms/BUILDINFO
-          sha256sum /work/rpms/zed-*.rpm > /work/rpms/SHA256SUMS
+          install -m 0644 "${RPM}" "${OUT}/"
+          printf 'Fedora: %s\nArchitecture: %s\n' "${FEDORA}" "${ARCH}" >> "${OUT}/BUILDINFO"
+          sha256sum "${OUT}"/zed-*.rpm > "${OUT}/SHA256SUMS"
 
       - name: Upload installable RPM
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: zed-rpm-fedora-${{ matrix.fedora }}-${{ matrix.arch }}
-          path: /work/rpms/*
+          path: rpms/*
           if-no-files-found: error
           retention-days: 14
 
