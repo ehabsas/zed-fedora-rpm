@@ -1,6 +1,6 @@
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
-@@ -795,1 +795,28 @@ fn paint_line_background(
+@@ -795,1 +795,29 @@ fn paint_line_background(
 +/// Finds a decoration background by the glyph's logical byte index. Glyphs in
 +/// an RTL line are stored in visual order, so their byte indices are not
 +/// necessarily increasing.
