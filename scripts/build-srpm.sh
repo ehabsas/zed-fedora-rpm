@@ -73,7 +73,7 @@ if [[ "${#SRPMS[@]}" -ne 1 ]]; then
   find "${TOPDIR}/SRPMS" -maxdepth 1 -type f -print
   exit 1
 fi
-install -m 0644 "${SRPMS[0]}" "/work/dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
-NVR="$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}' "/work/dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm")"
-[[ "${NVR}" == "zed-${VERSION}-${RELEASE}.fc44" ]]
+NVR="$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}' "${SRPMS[0]}")"
+[[ "${NVR}" == "zed-${VERSION}-${RELEASE}".* ]]
+install -m 0644 "${SRPMS[0]}" "/work/dist/${NVR}.src.rpm"
 echo "Built ${NVR}.src.rpm from upstream commit ${OBJECT_SHA}"
