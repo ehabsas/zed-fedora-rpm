@@ -18,3 +18,23 @@
                      cli::OpenBehavior::Default | cli::OpenBehavior::ExistingWindow
                  ),
          })
+
+@@ -1226,8 +1226,8 @@ impl RequestedProject {
+         let paths = derive_paths_with_position(fs, &requested.paths)
+             .await
+             .into_iter()
+             .map(|path| path.path)
+             .collect::<Vec<_>>();
+-        let mut joins_restored_windows =
+-            requested.reuses_windows && !db.has_workspace_for_roots(&paths);
++        let mut joins_restored_windows = requested.reuses_windows;
+         for path in &paths {
+             if fs.is_dir(path).await {
+                 joins_restored_windows = false;
+@@ -1235,6 +1235,8 @@ impl RequestedProject {
+         }
+         let paths = resolved_paths(fs, &paths).await;
+         let roots = outermost_paths(&paths);
++        // Workspace DB keys are project roots, not individual file paths.
++        joins_restored_windows &= !db.has_workspace_for_roots(&roots);
+         let repositories = PathList::new(&repository_paths(fs, &roots).await);
