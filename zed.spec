@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        19%{?dist}
+Release:        20%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -162,6 +162,8 @@ grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'background_bounds(' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'path.starts_with(root)' crates/zed/src/main.rs
+python3 -m py_compile %{SOURCE1}
+desktop-file-validate %{SOURCE2}
 grep -Fq 'natural_text_direction' crates/search/src/buffer_search.rs
 ! grep -Fq 'env.is_none()' crates/zed/src/main.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
@@ -238,6 +240,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed-open.desktop
 
 %changelog
+* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-20
+- Use current KDE Frameworks 6 Dolphin service-menu MIME types.
+
 * Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-19
 - Add optional Nautilus and Dolphin context-menu integration subpackages.
 - Keep desktop integrations separate from the core Zed installation.
