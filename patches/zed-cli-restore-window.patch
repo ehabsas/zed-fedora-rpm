@@ -1,13 +1,13 @@
 --- crates/zed/src/main.rs
 +++ crates/zed/src/main.rs
-@@ -1159,7 +1159,6 @@
+@@ -1159,6 +1159,5 @@
              open_behavior,
              dev_container,
 -            env,
              cwd,
              ..
          } = request
-@@ -1225,8 +1224,7 @@
+@@ -1225,7 +1224,6 @@
              .map(|path| path.path)
              .collect::<Vec<_>>();
 -        let mut joins_restored_windows =
@@ -16,7 +16,7 @@
          for path in &paths {
              if fs.is_dir(path).await {
                  joins_restored_windows = false;
-@@ -1235,6 +1233,7 @@
+@@ -1235,5 +1233,6 @@
          }
          let paths = resolved_paths(fs, &paths).await;
          let roots = outermost_paths(&paths);
@@ -24,7 +24,7 @@
          let repositories = PathList::new(&repository_paths(fs, &roots).await);
          Self {
              paths,
-@@ -1250,8 +1249,7 @@
+@@ -1250,9 +1249,7 @@
          }
          let roots = resolved_paths(fs, roots).await;
          let outermost_roots = outermost_paths(&roots);
@@ -35,7 +35,7 @@
              return true;
          }
          PathList::new(&repository_paths(fs, &roots).await) == self.repositories
-@@ -1280,1 +1278,27 @@
+@@ -1280,1 +1278,25 @@
 -async fn restore_local_windows(
 +fn requested_paths_match_roots(paths: &[PathBuf], roots: &[PathBuf]) -> bool {
 +    !paths.is_empty()
