@@ -66,6 +66,9 @@ jobs:
           test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
           test -s "dist/zed-source-${VERSION}.sha256"
           test -s "dist/zed-source-${VERSION}.commit"
+          SRPM="dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          rpm -qpl "${SRPM}" | grep -Fx 'zed-nautilus.py'
+          rpm -qpl "${SRPM}" | grep -Fx 'zed-dolphin.desktop'
 
       - name: Upload source RPM
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
