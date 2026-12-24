@@ -38,3 +38,13 @@
 +        // Workspace DB keys are project roots, not individual file paths.
 +        joins_restored_windows &= !db.has_workspace_for_roots(&roots);
          let repositories = PathList::new(&repository_paths(fs, &roots).await);
+
+@@ -1250,5 +1250,5 @@
+-        if outermost_roots.iter().all(|root| self.paths.contains(root))
+-            && self.roots.iter().all(|path| outermost_roots.contains(path))
++        if self.paths.iter().any(|path| {
++            outermost_roots.iter().any(|root| path.starts_with(root))
++        })
+         {
+             return true;
+         }

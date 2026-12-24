@@ -141,12 +141,16 @@
 +}
  fn aligned_origin_x(
 
-@@ -918,9 +918,9 @@ fn paint_line_background(
+@@ -918,9 +918,10 @@ fn paint_line_background(
 -                    let width = glyph_origin.x - background_origin.x;
-                     if background_origin.x == glyph_origin.x {
-                         background_origin.x -= max_glyph_size.width.half();
-                     };
-+                    let width = glyph_origin.x - background_origin.x;
+-                    if background_origin.x == glyph_origin.x {
+-                        background_origin.x -= max_glyph_size.width.half();
+-                    };
++                    let (background_origin, width) = background_bounds(
++                        background_origin,
++                        glyph_origin.x,
++                        max_glyph_size.width,
++                    );
                      window.paint_quad(fill(
                          Bounds {
                              origin: background_origin,

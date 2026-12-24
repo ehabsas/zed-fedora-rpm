@@ -160,6 +160,8 @@ grep -Fq 'visual_left' crates/editor/src/movement.rs
 grep -Fq 'movement::visual_left' crates/editor/src/navigation.rs
 grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
+grep -Fq 'background_bounds(' vendor/gpui/crates/gpui/src/text_system/line.rs
+grep -Fq 'path.starts_with(root)' crates/zed/src/main.rs
 grep -Fq 'natural_text_direction' crates/search/src/buffer_search.rs
 ! grep -Fq 'env.is_none()' crates/zed/src/main.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
