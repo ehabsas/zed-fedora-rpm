@@ -61,9 +61,9 @@ jobs:
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" -w /work \
             -e VERSION -e RELEASE -e GITHUB_TOKEN \
-            fedora:44 \
+            fedora:45 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
-          test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          test -s "dist/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
           test -s "dist/zed-source-${VERSION}.sha256"
           test -s "dist/zed-source-${VERSION}.commit"
           SRPM="dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
@@ -104,18 +104,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - fedora: "44"
-            arch: x86_64
-            runner: ubuntu-24.04
           - fedora: "45"
             arch: x86_64
             runner: ubuntu-24.04
-          - fedora: "44"
-            arch: aarch64
-            runner: ubuntu-24.04-arm
-          - fedora: "45"
-            arch: aarch64
-            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     container:
       image: fedora:${{ matrix.fedora }}
@@ -201,13 +192,8 @@ jobs:
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
           TAG="v${VERSION}-rtl-rc.${RC}"
-          test -s "release-assets/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
-          for FEDORA in 44 45; do
-            for ARCH in x86_64 aarch64; do
-              RPM="release-assets/zed-${VERSION}-${RELEASE}.fc${FEDORA}.${ARCH}.rpm"
-              test -s "${RPM}"
-            done
-          done
+          test -s "release-assets/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
+          test -s "release-assets/zed-${VERSION}-${RELEASE}.fc45.x86_64.rpm"
           cp zed.spec release-assets/zed.spec
           cp patches/*.patch release-assets/
           {
@@ -217,8 +203,8 @@ jobs:
             echo "RC: ${RC}"
             echo "Source branch: ${GITHUB_REF_NAME}"
             echo "Source commit: ${GITHUB_SHA}"
-            echo "Fedora targets: 44, 45"
-            echo "Architectures: x86_64, aarch64"
+            echo "Fedora target: 45"
+            echo "Architecture: x86_64"
             echo "Build method: source RPM rebuilt natively on each target Fedora/architecture"
             echo "RPM signatures: intentionally unsigned for manual RC testing; digests verified"
             echo "This is a pre-release for manual testing, not a stable release."
@@ -249,8 +235,8 @@ jobs:
           This pre-release was built from the `feature/linux-arabic-rtl` branch. It is intended for manual installation and testing only.
 
           ### Included packages
-          - Fedora 44 and Fedora 45
-          - x86_64 and aarch64
+          - Fedora 45
+          - x86_64
           - Binary RPMs and the source RPM
           - SHA256 checksums, build metadata, SPEC, and applied patches
 
