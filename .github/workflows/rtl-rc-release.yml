@@ -141,22 +141,29 @@ jobs:
           test -s "${SRPM}"
           dnf -y builddep "${SRPM}"
           rpmbuild --rebuild "${SRPM}"
-          mapfile -t RPMS < <(find "${RPM_TOPDIR}/RPMS" -type f -name 'zed-*.rpm' -size +0c)
-          if [[ "${#RPMS[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one binary Zed RPM; found ${#RPMS[@]} under ${RPM_TOPDIR}/RPMS"
-            find "${RPM_TOPDIR}/RPMS" -type f -print || true
-            exit 1
-          fi
-          RPM="${RPMS[0]}"
-          # RC packages are intentionally unsigned; verify package digests only.
-          rpm -K --nosignature "${RPM}"
-          rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}" | tee "${OUT}/BUILDINFO"
-          read -r NAME VERSION RELEASE RPM_ARCH < "${OUT}/BUILDINFO"
-          [[ "${NAME}" == "zed" && "${VERSION}" == "$(rpm -qp --qf '%{VERSION}' "${SRPM}")" ]]
-          [[ "${RPM_ARCH}" == "${ARCH}" ]]
-          [[ "${RELEASE}" == *".fc${FEDORA}" ]]
-          install -m 0644 "${RPM}" "${OUT}/"
-          printf 'Fedora: %s\nArchitecture: %s\n' "${FEDORA}" "${ARCH}" >> "${OUT}/BUILDINFO"
+          RPM_VERSION="$(rpm -qp --qf '%{VERSION}' "${SRPM}")"
+          RPM_RELEASE="$(rpm -qp --qf '%{RELEASE}' "${SRPM}")"
+          EXPECTED_PACKAGES=(zed zed-nautilus zed-dolphin zed-nemo zed-caja)
+          for PACKAGE in "${EXPECTED_PACKAGES[@]}"; do
+            mapfile -t MATCHES < <(find "${RPM_TOPDIR}/RPMS" -type f \
+              -name "${PACKAGE}-${RPM_VERSION}-${RPM_RELEASE}.${ARCH}.rpm" -size +0c)
+            if [[ "${#MATCHES[@]}" -ne 1 ]]; then
+              echo "::error::Expected one ${PACKAGE} RPM; found ${#MATCHES[@]}"
+              find "${RPM_TOPDIR}/RPMS" -type f -print || true
+              exit 1
+            fi
+            RPM="${MATCHES[0]}"
+            # RC packages are intentionally unsigned; verify package digests only.
+            rpm -K --nosignature "${RPM}"
+            read -r NAME VERSION RELEASE RPM_ARCH < <(rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}")
+            [[ "${NAME}" == "${PACKAGE}" && "${VERSION}" == "${RPM_VERSION}" ]]
+            [[ "${RPM_RELEASE}" == "${RELEASE}" && "${RPM_ARCH}" == "${ARCH}" ]]
+            install -m 0644 "${RPM}" "${OUT}/"
+          done
+          MAIN_RPM="${OUT}/zed-${RPM_VERSION}-${RPM_RELEASE}.${ARCH}.rpm"
+          rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${MAIN_RPM}" | tee "${OUT}/BUILDINFO"
+          printf 'Fedora: %s\nArchitecture: %s\nOptional subpackages: %s\n' \
+            "${FEDORA}" "${ARCH}" "zed-nautilus zed-dolphin zed-nemo zed-caja" >> "${OUT}/BUILDINFO"
           sha256sum "${OUT}"/zed-*.rpm > "${OUT}/SHA256SUMS"
 
       - name: Upload installable RPM
@@ -256,7 +263,9 @@ jobs:
           Download the RPM matching your Fedora version and architecture, then install it with:
 
           ```bash
-          sudo dnf install ./zed-*.rpm
+          sudo dnf install ./zed-<version>-<release>.fc<fedora>.<architecture>.rpm
+
+          Install only the optional file-manager subpackage(s) you use, matching the same Fedora version and architecture.
           ```
 
           Check `SHA256SUMS` before installation. RPMs in this RC are intentionally unsigned; their package digests are verified during the build. This release does not publish to COPR and does not modify the `main` branch.
