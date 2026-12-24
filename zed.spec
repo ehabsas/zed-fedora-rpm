@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        17%{?dist}
+Release:        18%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -203,9 +203,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
-* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-17
+* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-18
 - Fix zero-advance glyph geometry when painting RTL selection backgrounds.
-- Add a regression test for the visible bounds of zero-advance selection backgrounds.
+- Match restored CLI workspaces by project roots rather than requested file paths.
+- Add regression coverage for zero-advance selection background bounds.
 
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-15
 - Paint RTL selection backgrounds using visual glyph order and logical byte ranges.
