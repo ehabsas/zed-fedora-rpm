@@ -17,7 +17,7 @@ def _local_paths(files):
     return paths
 
 
-class ZedCajaExtension(GObject.GObject, Caja.MenuProvider):
+class ZedCajaExtension(Caja.MenuProvider, GObject.GObject):
     def _open(self, files):
         paths = _local_paths(files)
         if paths:

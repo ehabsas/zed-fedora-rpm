@@ -50,7 +50,6 @@
      }
  }
  
- async fn restore_local_windows(
 +fn requested_paths_match_roots(paths: &[PathBuf], roots: &[PathBuf]) -> bool {
 +    !paths.is_empty()
 +        && paths.iter().all(|path| {
@@ -76,3 +75,4 @@
 +        assert!(!requested_paths_match_roots(&[], &roots));
 +    }
 +}
+ async fn restore_local_windows(

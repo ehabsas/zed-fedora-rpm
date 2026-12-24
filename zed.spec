@@ -207,6 +207,7 @@ grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
 # confused with the source-only rpmbuild -bp preparation check.
 export PATH="${HOME}/.cargo/bin:${PATH}"
 cargo test --manifest-path vendor/gpui/Cargo.toml -p gpui --lib rtl_background_tests
+cargo test -p zed requested_paths_match_roots_tests
 
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
