@@ -3,12 +3,14 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        18%{?dist}
+Release:        19%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
+Source1:        zed-nautilus.py
+Source2:        zed-dolphin.desktop
 Patch0:         zed-editor-rtl-cursor.patch
 Patch1:         gpui-rtl-cursor.patch
 Patch2:         gpui-rtl-direction.patch
@@ -62,6 +64,24 @@ BuildRequires:  wayland-devel
 Zed is a high-performance, multiplayer code editor designed for speed and
 collaboration. This package provides the native Linux editor and command-line
 interface, integrated with Fedora's RPM and desktop environments.
+
+%package nautilus
+Summary:        Open files and folders in Zed from GNOME Files
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       nautilus-python
+
+%description nautilus
+Adds an optional GNOME Files (Nautilus) context-menu integration for opening
+selected local files and folders, or the current folder background, in Zed.
+
+%package dolphin
+Summary:        Open files and folders in Zed from Dolphin
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       dolphin
+
+%description dolphin
+Adds an optional KDE Dolphin context-menu service menu for opening selected
+local files and folders in Zed.
 
 %prep
 %autosetup -n zed-%{version} -N
@@ -190,6 +210,13 @@ install -Dpm 0644 \
     "%{buildroot}%{_libdir}/zed/share/icons/hicolor/1024x1024/apps/zed.png" \
     "%{buildroot}%{_datadir}/icons/hicolor/1024x1024/apps/zed.png"
 
+install -Dpm 0644 "%{SOURCE1}" \
+    "%{buildroot}%{_datadir}/nautilus-python/extensions/zed-nautilus.py"
+install -Dpm 0644 "%{SOURCE2}" \
+    "%{buildroot}%{_datadir}/kio/servicemenus/zed-open.desktop"
+desktop-file-validate \
+    "%{buildroot}%{_datadir}/kio/servicemenus/zed-open.desktop"
+
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %files
@@ -202,7 +229,17 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/512x512/apps/zed.png
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
+%files nautilus
+%{_datadir}/nautilus-python/extensions/zed-nautilus.py
+
+%files dolphin
+%{_datadir}/kio/servicemenus/zed-open.desktop
+
 %changelog
+* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-19
+- Add optional Nautilus and Dolphin context-menu integration subpackages.
+- Keep desktop integrations separate from the core Zed installation.
+
 * Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-18
 - Fix zero-advance glyph geometry when painting RTL selection backgrounds.
 - Match restored CLI workspaces by project roots rather than requested file paths.

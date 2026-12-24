@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/all;inode/directory;
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-Protocol=file
+Actions=openInZed;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openInZed]
+Name=Open in Zed
+Icon=zed
+Exec=/usr/bin/zed %F

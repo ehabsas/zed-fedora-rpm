@@ -58,6 +58,8 @@ install -m 0644 /work/patches/markdown-preview-bidi-alignment.patch "${TOPDIR}/S
 install -m 0644 /work/patches/gpui-rtl-selection-background.patch "${TOPDIR}/SOURCES/gpui-rtl-selection-background.patch"
 install -m 0644 /work/patches/zed-cli-restore-window.patch "${TOPDIR}/SOURCES/zed-cli-restore-window.patch"
 install -m 0644 /work/patches/zed-search-input-rtl.patch "${TOPDIR}/SOURCES/zed-search-input-rtl.patch"
+install -m 0644 /work/packaging/zed-nautilus.py "${TOPDIR}/SOURCES/zed-nautilus.py"
+install -m 0644 /work/packaging/zed-dolphin.desktop "${TOPDIR}/SOURCES/zed-dolphin.desktop"
 rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 # Exercise %prep to verify the normalized archive root and deterministic Git snapshot.
 rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
