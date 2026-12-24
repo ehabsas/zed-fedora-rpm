@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        21%{?dist}
+Release:        22%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -186,11 +186,31 @@ grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'background_bounds(' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'path.starts_with(root)' crates/zed/src/main.rs
 python3 -m py_compile %{SOURCE1} %{SOURCE5}
-desktop-file-validate %{SOURCE2}
-python3 - %{SOURCE3} %{SOURCE4} <<'PY'
+# Dolphin service-menu files use KDE's Type=Service format, not the
+# freedesktop Type=Application format accepted by desktop-file-validate.
+python3 - %{SOURCE2} %{SOURCE3} %{SOURCE4} <<'PY'
 import configparser
 import sys
-for filename in sys.argv[1:]:
+
+dolphin = configparser.ConfigParser(interpolation=None)
+dolphin.optionxform = str
+with open(sys.argv[1], encoding='utf-8') as stream:
+    dolphin.read_file(stream)
+assert dolphin.has_section('Desktop Entry')
+entry = dolphin['Desktop Entry']
+assert entry.get('Type') == 'Service'
+assert entry.get('X-KDE-Protocol') == 'file'
+assert 'application/octet-stream' in entry.get('MimeType', '').split(';')
+assert 'inode/directory' in entry.get('MimeType', '').split(';')
+actions = [item for item in entry.get('Actions', '').split(';') if item]
+assert actions == ['openInZed']
+action = 'Desktop Action openInZed'
+assert dolphin.has_section(action)
+for key in ('Name', 'Icon', 'Exec'):
+    assert dolphin.has_option(action, key), (action, key)
+assert dolphin[action]['Exec'] == '/usr/bin/zed %F'
+
+for filename in sys.argv[2:]:
     parser = configparser.ConfigParser(interpolation=None)
     with open(filename, encoding='utf-8') as stream:
         parser.read_file(stream)
@@ -253,8 +273,6 @@ install -Dpm 0644 "%{SOURCE1}" \
     "%{buildroot}%{_datadir}/nautilus-python/extensions/zed-nautilus.py"
 install -Dpm 0644 "%{SOURCE2}" \
     "%{buildroot}%{_datadir}/kio/servicemenus/zed-open.desktop"
-desktop-file-validate \
-    "%{buildroot}%{_datadir}/kio/servicemenus/zed-open.desktop"
 install -Dpm 0644 "%{SOURCE3}" \
     "%{buildroot}%{_datadir}/nemo/actions/zed-open-selected.nemo_action"
 install -Dpm 0644 "%{SOURCE4}" \
@@ -288,6 +306,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/caja-python/extensions/zed-caja.py
 
 %changelog
+* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-22
+- Validate the KDE Dolphin service-menu format with its own schema checks.
+- Stop passing KDE Type=Service files to the freedesktop application validator.
+
 * Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-21
 - Add optional Nemo and Caja context-menu integrations.
 - Validate file-manager integration sources during the RPM check phase.
