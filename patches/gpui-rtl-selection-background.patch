@@ -162,9 +162,9 @@
 +        let selected = Hsla::white();
 +        let plain = Hsla { h: 0.0, s: 0.0, l: 0.0, a: 1.0 };
 +        let runs = [
-+            DecorationRun { len: start, color: plain, background_color: None, underline: None, strikethrough: None },
-+            DecorationRun { len: end - start, color: plain, background_color: Some(selected), underline: None, strikethrough: None },
-+            DecorationRun { len: text.len() - end, color: plain, background_color: None, underline: None, strikethrough: None },
++            DecorationRun { len: start.try_into().unwrap(), color: plain, background_color: None, underline: None, strikethrough: None },
++            DecorationRun { len: (end - start).try_into().unwrap(), color: plain, background_color: Some(selected), underline: None, strikethrough: None },
++            DecorationRun { len: (text.len() - end).try_into().unwrap(), color: plain, background_color: None, underline: None, strikethrough: None },
 +        ];
 +
 +        for index in [start, start + 2, start + 4, start + 6, start + 8] {
