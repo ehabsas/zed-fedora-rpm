@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        15%{?dist}
+Release:        16%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -144,6 +144,12 @@ grep -Fq 'natural_text_direction' crates/search/src/buffer_search.rs
 ! grep -Fq 'env.is_none()' crates/zed/src/main.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
 grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
+# Run the GPUI RTL background regression test in every native Fedora build.
+# The test lives in the separately vendored GPUI workspace and must not be
+# confused with the source-only rpmbuild -bp preparation check.
+export PATH="${HOME}/.cargo/bin:${PATH}"
+cargo test --manifest-path vendor/gpui/Cargo.toml -p gpui --lib rtl_background_tests
+
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
 test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00Z"
@@ -197,6 +203,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
 %changelog
+* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-16
+- Run the GPUI RTL background regression test in each Fedora native RPM build.
+- Remove the inactive test hook from the source RPM preparation script.
+
 * Wed Dec 23 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-15
 - Paint RTL selection backgrounds using visual glyph order and logical byte ranges.
 - Align Arabic search and replacement inputs using their first strong character.
