@@ -1,5 +1,35 @@
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
+@@ -795,1 +795,28 @@ fn paint_line_background(
++/// Finds a decoration background by the glyph's logical byte index. Glyphs in
++/// an RTL line are stored in visual order, so their byte indices are not
++/// necessarily increasing.
++/// Computes a background segment's horizontal bounds. Zero-advance glyphs
++/// still need a visible background, centered on the glyph's raster cell.
++fn background_bounds(
++    mut origin: Point<Pixels>,
++    end_x: Pixels,
++    glyph_width: Pixels,
++) -> (Point<Pixels>, Pixels) {
++    if origin.x == end_x {
++        origin.x -= glyph_width.half();
++    }
++    (origin, end_x - origin.x)
++}
++
++fn background_for_glyph(decoration_runs: &[DecorationRun], glyph_index: usize) -> Option<Hsla> {
++    let mut start = 0;
++    for run in decoration_runs {
++        let end = start + run.len as usize;
++        if (start..end).contains(&glyph_index) {
++            return run.background_color;
++        }
++        start = end;
++    }
++    None
++}
++
+ fn paint_line_background(
 @@ -805,7 +819,5 @@ fn paint_line_background(
      window.paint_layer(|window| {
 -        let mut decoration_runs = decoration_runs.iter();
@@ -145,33 +175,3 @@
 +}
  fn aligned_origin_x(
 
-@@ -982,1 +982,29 @@ fn paint_line_background(
-+/// Finds a decoration background by the glyph's logical byte index. Glyphs in
-+/// an RTL line are stored in visual order, so their byte indices are not
-+/// necessarily increasing.
-+/// Computes a background segment's horizontal bounds. Zero-advance glyphs
-+/// still need a visible background, centered on the glyph's raster cell.
-+fn background_bounds(
-+    mut origin: Point<Pixels>,
-+    end_x: Pixels,
-+    glyph_width: Pixels,
-+) -> (Point<Pixels>, Pixels) {
-+    if origin.x == end_x {
-+        origin.x -= glyph_width.half();
-+    }
-+    (origin, end_x - origin.x)
-+}
-+
-+fn background_for_glyph(decoration_runs: &[DecorationRun], glyph_index: usize) -> Option<Hsla> {
-+    let mut start = 0;
-+    for run in decoration_runs {
-+        let end = start + run.len as usize;
-+        if (start..end).contains(&glyph_index) {
-+            return run.background_color;
-+        }
-+        start = end;
-+    }
-+    None
-+}
-+
- fn paint_line_background(
