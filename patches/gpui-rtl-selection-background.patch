@@ -122,7 +122,8 @@
 +        assert_eq!(background_for_glyph(&runs, 4), Some(second));
 +        assert_eq!(background_for_glyph(&runs, 0), Some(first));
 +        assert_eq!(background_for_glyph(&runs, 5), None);
-+    }+
++    }
++
 +    #[test]
 +    fn mixed_direction_background_ranges_use_utf8_byte_indices() {
 +        let text = "abc مرحبا xyz";
