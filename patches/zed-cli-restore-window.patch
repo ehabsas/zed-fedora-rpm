@@ -24,13 +24,10 @@
          let roots = outermost_paths(&paths);
 +        joins_restored_windows &= !db.has_workspace_for_roots(&roots);
          let repositories = PathList::new(&repository_paths(fs, &roots).await);
-@@ -1250,2 +1250,4 @@
+@@ -1250,2 +1250,1 @@
 -        if outermost_roots.iter().all(|root| self.paths.contains(root))
 -            && self.roots.iter().all(|path| outermost_roots.contains(path))
-+        if !self.paths.is_empty()
-+            && self.paths.iter().all(|path| {
-+                outermost_roots.iter().any(|root| path.starts_with(root))
-+            })
++        if requested_paths_match_roots(&self.paths, &outermost_roots) {
 @@ -1280,1 +1280,27 @@
 -async fn restore_local_windows(
 +fn requested_paths_match_roots(paths: &[PathBuf], roots: &[PathBuf]) -> bool {
