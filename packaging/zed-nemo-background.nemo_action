@@ -1,0 +1,8 @@
+[Nemo Action]
+Name=Open Current Folder in Zed
+Comment=Open the current folder in Zed
+Exec=/usr/bin/zed %P
+Selection=none
+Extensions=any;
+Icon-Name=zed
+Dependencies=zed;

@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        20%{?dist}
+Release:        21%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -11,6 +11,9 @@ URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
 Source1:        zed-nautilus.py
 Source2:        zed-dolphin.desktop
+Source3:        zed-nemo-selected.nemo_action
+Source4:        zed-nemo-background.nemo_action
+Source5:        zed-caja.py
 Patch0:         zed-editor-rtl-cursor.patch
 Patch1:         gpui-rtl-cursor.patch
 Patch2:         gpui-rtl-direction.patch
@@ -55,6 +58,7 @@ BuildRequires:  perl-FindBin
 BuildRequires:  perl-IPC-Cmd
 BuildRequires:  pipewire-devel
 BuildRequires:  pkgconf-pkg-config
+BuildRequires:  python3
 BuildRequires:  sqlite-devel
 BuildRequires:  tar
 BuildRequires:  vulkan-loader-devel
@@ -82,6 +86,25 @@ Requires:       dolphin
 %description dolphin
 Adds an optional KDE Dolphin context-menu service menu for opening selected
 local files and folders in Zed.
+
+%package nemo
+Summary:        Open files and folders in Zed from Nemo
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       nemo
+
+%description nemo
+Adds optional Nemo context-menu actions for opening selected files and folders
+or the current folder in Zed.
+
+%package caja
+Summary:        Open files and folders in Zed from Caja
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       caja
+Requires:       python3-caja
+
+%description caja
+Adds an optional Caja Python extension for opening selected local files and
+folders, or the current folder background, in Zed.
 
 %prep
 %autosetup -n zed-%{version} -N
@@ -162,8 +185,19 @@ grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'background_bounds(' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'path.starts_with(root)' crates/zed/src/main.rs
-python3 -m py_compile %{SOURCE1}
+python3 -m py_compile %{SOURCE1} %{SOURCE5}
 desktop-file-validate %{SOURCE2}
+python3 - %{SOURCE3} %{SOURCE4} <<'PY'
+import configparser
+import sys
+for filename in sys.argv[1:]:
+    parser = configparser.ConfigParser(interpolation=None)
+    with open(filename, encoding='utf-8') as stream:
+        parser.read_file(stream)
+    assert parser.has_section('Nemo Action'), filename
+    for key in ('Name', 'Exec', 'Selection'):
+        assert parser.has_option('Nemo Action', key), (filename, key)
+PY
 grep -Fq 'natural_text_direction' crates/search/src/buffer_search.rs
 ! grep -Fq 'env.is_none()' crates/zed/src/main.rs
 grep -Fq 'path = "vendor/gpui/crates/gpui"' Cargo.toml
@@ -220,6 +254,12 @@ install -Dpm 0644 "%{SOURCE2}" \
     "%{buildroot}%{_datadir}/kio/servicemenus/zed-open.desktop"
 desktop-file-validate \
     "%{buildroot}%{_datadir}/kio/servicemenus/zed-open.desktop"
+install -Dpm 0644 "%{SOURCE3}" \
+    "%{buildroot}%{_datadir}/nemo/actions/zed-open-selected.nemo_action"
+install -Dpm 0644 "%{SOURCE4}" \
+    "%{buildroot}%{_datadir}/nemo/actions/zed-open-background.nemo_action"
+install -Dpm 0644 "%{SOURCE5}" \
+    "%{buildroot}%{_datadir}/caja-python/extensions/zed-caja.py"
 
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
@@ -239,7 +279,18 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %files dolphin
 %{_datadir}/kio/servicemenus/zed-open.desktop
 
+%files nemo
+%{_datadir}/nemo/actions/zed-open-selected.nemo_action
+%{_datadir}/nemo/actions/zed-open-background.nemo_action
+
+%files caja
+%{_datadir}/caja-python/extensions/zed-caja.py
+
 %changelog
+* Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-21
+- Add optional Nemo and Caja context-menu integrations.
+- Validate file-manager integration sources during the RPM check phase.
+
 * Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-20
 - Use current KDE Frameworks 6 Dolphin service-menu MIME types.
 

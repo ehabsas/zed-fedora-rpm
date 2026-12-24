@@ -93,7 +93,7 @@
                  }
  
                  if let Some((mut background_origin, background_color)) = finished_background {
-@@ -941,1 +930,46 @@
+@@ -941,2 +930,65 @@
 +#[cfg(test)]
 +mod rtl_background_tests {
 +    use super::*;
@@ -137,11 +137,29 @@
 +        assert_eq!(background_for_glyph(&runs, 4), Some(second));
 +        assert_eq!(background_for_glyph(&runs, 0), Some(first));
 +        assert_eq!(background_for_glyph(&runs, 5), None);
++    }+
++    #[test]
++    fn mixed_direction_background_ranges_use_utf8_byte_indices() {
++        let text = "abc مرحبا xyz";
++        let start = text.find("مرحبا").unwrap();
++        let end = start + "مرحبا".len();
++        let selected = Hsla::white();
++        let plain = Hsla { h: 0.0, s: 0.0, l: 0.0, a: 1.0 };
++        let runs = [
++            DecorationRun { len: start, color: plain, background_color: None, underline: None, strikethrough: None },
++            DecorationRun { len: end - start, color: plain, background_color: Some(selected), underline: None, strikethrough: None },
++            DecorationRun { len: text.len() - end, color: plain, background_color: None, underline: None, strikethrough: None },
++        ];
++
++        for index in [start, start + 2, start + 4, start + 6, start + 8] {
++            assert_eq!(background_for_glyph(&runs, index), Some(selected));
++        }
++        assert_eq!(background_for_glyph(&runs, 0), None);
 +    }
 +}
  fn aligned_origin_x(
 
-@@ -918,9 +918,10 @@ fn paint_line_background(
+@@ -918,10 +918,11 @@ fn paint_line_background(
 -                    let width = glyph_origin.x - background_origin.x;
 -                    if background_origin.x == glyph_origin.x {
 -                        background_origin.x -= max_glyph_size.width.half();

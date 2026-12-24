@@ -4,7 +4,7 @@
              dev_container,
 -            env,
              cwd,
-@@ -1200,11 +1199,12 @@
+@@ -1200,12 +1199,13 @@
          Some(Self {
              paths: requested,
              reuses_windows: !paths.is_empty()
@@ -19,7 +19,7 @@
                  ),
          })
 
-@@ -1226,8 +1226,8 @@ impl RequestedProject {
+@@ -1226,10 +1226,9 @@ impl RequestedProject {
          let paths = derive_paths_with_position(fs, &requested.paths)
              .await
              .into_iter()
@@ -31,7 +31,7 @@
          for path in &paths {
              if fs.is_dir(path).await {
                  joins_restored_windows = false;
-@@ -1235,6 +1235,8 @@ impl RequestedProject {
+@@ -1235,5 +1235,7 @@ impl RequestedProject {
          }
          let paths = resolved_paths(fs, &paths).await;
          let roots = outermost_paths(&paths);
@@ -39,12 +39,40 @@
 +        joins_restored_windows &= !db.has_workspace_for_roots(&roots);
          let repositories = PathList::new(&repository_paths(fs, &roots).await);
 
-@@ -1250,5 +1250,5 @@
+@@ -1250,5 +1250,4 @@
 -        if outermost_roots.iter().all(|root| self.paths.contains(root))
 -            && self.roots.iter().all(|path| outermost_roots.contains(path))
-+        if self.paths.iter().any(|path| {
-+            outermost_roots.iter().any(|root| path.starts_with(root))
-+        })
-         {
++        if requested_paths_match_roots(&self.paths, &outermost_roots) {
              return true;
          }
+
+@@ -1280,5 +1280,30 @@
+     }
+ }
+ 
+ async fn restore_local_windows(
++fn requested_paths_match_roots(paths: &[PathBuf], roots: &[PathBuf]) -> bool {
++    !paths.is_empty()
++        && paths.iter().all(|path| {
++            roots.iter().any(|root| path.starts_with(root))
++        })
++}
++
++#[cfg(test)]
++mod requested_paths_match_roots_tests {
++    use super::*;
++
++    #[test]
++    fn every_requested_file_must_belong_to_a_restored_root() {
++        let roots = vec![PathBuf::from("/workspace")];
++        let paths = vec![PathBuf::from("/workspace/src/main.rs")];
++        assert!(requested_paths_match_roots(&paths, &roots));
++
++        let paths = vec![
++            PathBuf::from("/workspace/src/main.rs"),
++            PathBuf::from("/other/file.rs"),
++        ];
++        assert!(!requested_paths_match_roots(&paths, &roots));
++        assert!(!requested_paths_match_roots(&[], &roots));
++    }
++}

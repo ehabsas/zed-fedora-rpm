@@ -60,6 +60,9 @@ install -m 0644 /work/patches/zed-cli-restore-window.patch "${TOPDIR}/SOURCES/ze
 install -m 0644 /work/patches/zed-search-input-rtl.patch "${TOPDIR}/SOURCES/zed-search-input-rtl.patch"
 install -m 0644 /work/packaging/zed-nautilus.py "${TOPDIR}/SOURCES/zed-nautilus.py"
 install -m 0644 /work/packaging/zed-dolphin.desktop "${TOPDIR}/SOURCES/zed-dolphin.desktop"
+install -m 0644 /work/packaging/zed-nemo-selected.nemo_action "${TOPDIR}/SOURCES/zed-nemo-selected.nemo_action"
+install -m 0644 /work/packaging/zed-nemo-background.nemo_action "${TOPDIR}/SOURCES/zed-nemo-background.nemo_action"
+install -m 0644 /work/packaging/zed-caja.py "${TOPDIR}/SOURCES/zed-caja.py"
 rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
 # Exercise %prep to verify the normalized archive root and deterministic Git snapshot.
 rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"

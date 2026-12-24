@@ -69,6 +69,9 @@ jobs:
           SRPM="dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
           rpm -qpl "${SRPM}" | grep -Fx 'zed-nautilus.py'
           rpm -qpl "${SRPM}" | grep -Fx 'zed-dolphin.desktop'
+          rpm -qpl "${SRPM}" | grep -Fx 'zed-nemo-selected.nemo_action'
+          rpm -qpl "${SRPM}" | grep -Fx 'zed-nemo-background.nemo_action'
+          rpm -qpl "${SRPM}" | grep -Fx 'zed-caja.py'
 
       - name: Upload source RPM
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

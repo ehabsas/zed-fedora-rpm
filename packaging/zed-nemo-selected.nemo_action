@@ -1,0 +1,9 @@
+[Nemo Action]
+Name=Open in Zed
+Comment=Open the selected local files and folders in Zed
+Exec=/usr/bin/zed %F
+Selection=notnone
+Extensions=any;
+Quote=double
+Icon-Name=zed
+Dependencies=zed;
