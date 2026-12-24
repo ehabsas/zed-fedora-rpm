@@ -7,6 +7,8 @@
              cwd,
              ..
          } = request
+@@ -1205,1 +1204,0 @@
+-                && env.is_none()
 @@ -1225,7 +1224,6 @@
              .map(|path| path.path)
              .collect::<Vec<_>>();
