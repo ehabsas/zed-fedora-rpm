@@ -50,6 +50,7 @@ jobs:
             echo "tag=v${VERSION}-rtl-rc.${RC}"
           } >> "${GITHUB_OUTPUT}"
 
+      # Temporary test lane: Fedora 45 x86_64 only; restore the full matrix after GUI validation.
       - name: Build SRPM and verify patched source preparation
         env:
           VERSION: ${{ steps.meta.outputs.version }}
