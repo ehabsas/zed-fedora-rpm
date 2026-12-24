@@ -78,7 +78,7 @@
                              origin: background_origin,
                              size: size(width, line_height),
                          },
-@@ -941,1 +930,64 @@
+@@ -941,1 +930,65 @@
 +#[cfg(test)]
 +mod rtl_background_tests {
 +    use super::*;
