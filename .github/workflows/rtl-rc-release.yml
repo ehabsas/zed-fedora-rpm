@@ -122,11 +122,15 @@ jobs:
         env:
           FEDORA: ${{ matrix.fedora }}
           ARCH: ${{ matrix.arch }}
-          CARGO_BUILD_JOBS: "2"
+          CARGO_BUILD_JOBS: "1"
+          CARGO_PROFILE_TEST_OPT_LEVEL: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          CARGO_PROFILE_TEST_CODEGEN_UNITS: "16"
         shell: bash
         run: |
           set -Eeuo pipefail
           echo "Building with CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}"
+          echo "Test profile: opt-level=${CARGO_PROFILE_TEST_OPT_LEVEL}, debug=${CARGO_PROFILE_TEST_DEBUG}, codegen-units=${CARGO_PROFILE_TEST_CODEGEN_UNITS}"
           OUT="${GITHUB_WORKSPACE}/rpms"
           RPM_TOPDIR="$(rpm --eval '%{_topdir}')"
           install -d "${OUT}" "${RPM_TOPDIR}"
