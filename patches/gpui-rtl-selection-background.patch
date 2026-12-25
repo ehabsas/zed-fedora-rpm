@@ -175,3 +175,61 @@
 +}
  fn aligned_origin_x(
 
+--- crates/gpui/src/text_system/line_layout.rs
++++ crates/gpui/src/text_system/line_layout.rs
+@@ -248,1 +248,6 @@
+ impl LineLayout {
++    fn is_rtl(&self) -> bool {
++        let first = self.runs.iter().flat_map(|run| run.glyphs.iter()).next();
++        let last = self.runs.iter().rev().flat_map(|run| run.glyphs.iter().rev()).next();
++        first.zip(last).is_some_and(|(first, last)| first.index > last.index)
++    }
++
+@@ -253,10 +258,16 @@
+         } else {
++            if self.is_rtl()
++                && self.runs.iter().flat_map(|run| run.glyphs.iter()).next()
++                    .is_some_and(|glyph| x <= glyph.position.x)
++            {
++                return Some(self.len);
++            }
+             for run in self.runs.iter().rev() {
+                 for glyph in run.glyphs.iter().rev() {
+                     if glyph.position.x <= x {
+                         return Some(glyph.index);
+                     }
+                 }
+             }
+-            Some(0)
++            Some(if self.is_rtl() { self.len } else { 0 })
+         }
+@@ -268,1 +279,1 @@
+-        let mut prev_index = 0;
++        let mut prev_index = if self.is_rtl() { self.len } else { 0 };
+@@ -293,1 +304,5 @@
+-        self.len
++        if self.is_rtl() {
++            self.runs.iter().rev().flat_map(|run| run.glyphs.iter().rev())
++                .next().map_or(0, |glyph| glyph.index)
++        } else {
++            self.len
++        }
+@@ -1385,4 +1400,18 @@
+         let clamped = cache.layout_wrapped_line(text, px(14.), &runs, Some(px(50.)), Some(1));
+         assert!(clamped.wrap_boundaries.is_empty());
+     }
++
++    #[test]
++    fn rtl_hit_testing_uses_logical_edge_indices() {
++        let mut layout = make_layout(vec![
++            glyph_at(0., 4),
++            glyph_at(10., 2),
++            glyph_at(20., 0),
++        ]);
++        layout.width = px(30.);
++        layout.len = 6;
++        assert_eq!(layout.index_for_x(px(0.)), Some(6));
++        assert_eq!(layout.closest_index_for_x(px(0.)), 6);
++        assert_eq!(layout.closest_index_for_x(px(30.)), 0);
++    }
+ }

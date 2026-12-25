@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        22%{?dist}
+Release:        23%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -184,6 +184,8 @@ grep -Fq 'movement::visual_left' crates/editor/src/navigation.rs
 grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'background_bounds(' vendor/gpui/crates/gpui/src/text_system/line.rs
+grep -Fq 'fn is_rtl(&self)' vendor/gpui/crates/gpui/src/text_system/line_layout.rs
+grep -Fq 'rtl_hit_testing_uses_logical_edge_indices' vendor/gpui/crates/gpui/src/text_system/line_layout.rs
 grep -Fq 'path.starts_with(root)' crates/zed/src/main.rs
 python3 -m py_compile %{SOURCE1} %{SOURCE5}
 # Dolphin service-menu files use KDE's Type=Service format, not the
@@ -229,7 +231,7 @@ grep -Fq 'workspace = "../.."' vendor/gpui/crates/gpui/Cargo.toml
 # normal release build below already compiles the changed CLI code. Keep the
 # focused GPUI regression test, which exercises the RTL rendering patch directly.
 export PATH="${HOME}/.cargo/bin:${PATH}"
-cargo test --manifest-path vendor/gpui/Cargo.toml -p gpui --lib rtl_background_tests
+cargo test --manifest-path vendor/gpui/Cargo.toml -p gpui --lib rtl_
 
 # Keep the synthetic source revision stable across identical SRPM rebuilds.
 test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
@@ -308,6 +310,11 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/caja-python/extensions/zed-caja.py
 
 %changelog
+* Thu Dec 25 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-23
+- Wait for an in-progress workspace restore before dispatching CLI file opens.
+- Map RTL hit-testing to logical line edges instead of byte index zero.
+- Run focused GPUI RTL hit-testing and selection regression tests.
+
 * Thu Dec 24 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-22
 - Validate the KDE Dolphin service-menu format with its own schema checks.
 - Stop passing KDE Type=Service files to the freedesktop application validator.

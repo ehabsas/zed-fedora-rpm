@@ -122,7 +122,7 @@ jobs:
         env:
           FEDORA: ${{ matrix.fedora }}
           ARCH: ${{ matrix.arch }}
-          CARGO_BUILD_JOBS: "1"
+          CARGO_BUILD_JOBS: "2"
           CARGO_PROFILE_TEST_OPT_LEVEL: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
           CARGO_PROFILE_TEST_CODEGEN_UNITS: "16"
@@ -173,6 +173,7 @@ jobs:
           retention-days: 14
 
   publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.rc != ''
     name: Publish GitHub pre-release (RC)
     needs: [source, binary]
     runs-on: ubuntu-24.04
