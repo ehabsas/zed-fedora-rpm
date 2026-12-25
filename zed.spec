@@ -310,7 +310,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/caja-python/extensions/zed-caja.py
 
 %changelog
-* Thu Dec 25 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-23
+* Fri Dec 25 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-23
 - Wait for an in-progress workspace restore before dispatching CLI file opens.
 - Map RTL hit-testing to logical line edges instead of byte index zero.
 - Run focused GPUI RTL hit-testing and selection regression tests.
