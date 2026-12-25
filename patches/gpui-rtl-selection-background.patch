@@ -175,9 +175,7 @@
 +}
  fn aligned_origin_x(
 
---- crates/gpui/src/text_system/line_layout.rs
-+++ crates/gpui/src/text_system/line_layout.rs
-@@ -248,1 +248,6 @@
+@@ -248,47 +248,105 @@
  impl LineLayout {
 +    fn is_rtl(&self) -> bool {
 +        let first = self.runs.iter().flat_map(|run| run.glyphs.iter()).next();
@@ -185,36 +183,150 @@
 +        first.zip(last).is_some_and(|(first, last)| first.index > last.index)
 +    }
 +
-@@ -253,10 +258,16 @@
-         } else {
-+            if self.is_rtl()
-+                && self.runs.iter().flat_map(|run| run.glyphs.iter()).next()
-+                    .is_some_and(|glyph| x <= glyph.position.x)
-+            {
-+                return Some(self.len);
-+            }
-             for run in self.runs.iter().rev() {
-                 for glyph in run.glyphs.iter().rev() {
-                     if glyph.position.x <= x {
-                         return Some(glyph.index);
-                     }
-                 }
-             }
--            Some(0)
-+            Some(if self.is_rtl() { self.len } else { 0 })
-         }
-@@ -268,1 +279,1 @@
--        let mut prev_index = 0;
-+        let mut prev_index = if self.is_rtl() { self.len } else { 0 };
-@@ -293,1 +304,5 @@
--        self.len
-+        if self.is_rtl() {
-+            self.runs.iter().rev().flat_map(|run| run.glyphs.iter().rev())
-+                .next().map_or(0, |glyph| glyph.index)
++    fn visual_glyphs(&self) -> SmallVec<[&ShapedGlyph; 64]> {
++        self.runs
++            .iter()
++            .flat_map(|run| run.glyphs.iter())
++            .collect()
++    }
++
++    fn is_rtl_glyph(glyphs: &[&ShapedGlyph], index: usize, fallback: bool) -> bool {
++        let glyph = glyphs[index];
++        let previous = glyphs[..index]
++            .iter()
++            .rev()
++            .find(|candidate| candidate.index != glyph.index);
++        let next = glyphs[index + 1..]
++            .iter()
++            .find(|candidate| candidate.index != glyph.index);
++
++        previous.is_some_and(|candidate| candidate.index > glyph.index)
++            || next.is_some_and(|candidate| candidate.index < glyph.index)
++            || (previous.is_none() && next.is_none() && fallback)
++    }
++
++    fn boundary_for_glyph(&self, glyphs: &[&ShapedGlyph], index: usize) -> usize {
++        let glyph = glyphs[index];
++        if Self::is_rtl_glyph(glyphs, index, self.is_rtl()) {
++            glyphs
++                .iter()
++                .map(|candidate| candidate.index)
++                .filter(|candidate| *candidate > glyph.index)
++                .min()
++                .unwrap_or(self.len)
++        } else {
++            glyph.index
++        }
++    }
++
++    fn right_edge_index(&self, glyphs: &[&ShapedGlyph]) -> usize {
++        let last = glyphs.len() - 1;
++        if Self::is_rtl_glyph(glyphs, last, self.is_rtl()) {
++            glyphs[last].index
 +        } else {
 +            self.len
 +        }
-@@ -1385,4 +1400,18 @@
++    }
++
++    /// The index for the character at the given x coordinate
++    pub fn index_for_x(&self, x: Pixels) -> Option<usize> {
++        if x >= self.width {
++            None
++        } else {
++            let glyphs = self.visual_glyphs();
++            if glyphs.is_empty() {
++                return Some(0);
++            }
++            let index = glyphs.iter().rposition(|glyph| glyph.position.x <= x);
++            Some(match index {
++                Some(index) => self.boundary_for_glyph(&glyphs, index),
++                None => self.boundary_for_glyph(&glyphs, 0),
++            })
++        }
++    }
++
++    /// closest_index_for_x returns the character boundary closest to the given x coordinate
++    /// (e.g. to handle aligning up/down arrow keys)
++    pub fn closest_index_for_x(&self, x: Pixels) -> usize {
++        let glyphs = self.visual_glyphs();
++        if glyphs.is_empty() {
++            return 0;
++        }
++
++        let mut previous_x = glyphs[0].position.x;
++        let mut previous_index = self.boundary_for_glyph(&glyphs, 0);
++        if x <= previous_x {
++            return previous_index;
++        }
++
++        for index in 1..glyphs.len() {
++            let glyph = glyphs[index];
++            let boundary = self.boundary_for_glyph(&glyphs, index);
++            if glyph.position.x >= x {
++                return if glyph.position.x - x < x - previous_x {
++                    boundary
++                } else {
++                    previous_index
++                };
++            }
++            previous_x = glyph.position.x;
++            previous_index = boundary;
++        }
++
++        let right_edge_index = self.right_edge_index(&glyphs);
++        if self.width - x < x - previous_x {
++            right_edge_index
++        } else {
++            previous_index
++        }
++    }
+-    /// The index for the character at the given x coordinate
+-    pub fn index_for_x(&self, x: Pixels) -> Option<usize> {
+-        if x >= self.width {
+-            None
+-        } else {
+-            for run in self.runs.iter().rev() {
+-                for glyph in run.glyphs.iter().rev() {
+-                    if glyph.position.x <= x {
+-                        return Some(glyph.index);
+-                    }
+-                }
+-            }
+-            Some(0)
+-        }
+-    }
+-
+-    /// closest_index_for_x returns the character boundary closest to the given x coordinate
+-    /// (e.g. to handle aligning up/down arrow keys)
+-    pub fn closest_index_for_x(&self, x: Pixels) -> usize {
+-        let mut prev_index = 0;
+-        let mut prev_x = px(0.);
+-
+-        for run in self.runs.iter() {
+-            for glyph in run.glyphs.iter() {
+-                if glyph.position.x >= x {
+-                    if glyph.position.x - x < x - prev_x {
+-                        return glyph.index;
+-                    } else {
+-                        return prev_index;
+-                    }
+-                }
+-                prev_index = glyph.index;
+-                prev_x = glyph.position.x;
+-            }
+-        }
+-
+-        if self.len == 1 {
+-            if x > self.width / 2. {
+-                return 1;
+-            } else {
+-                return 0;
+-            }
+-        }
+-
+-        self.len
+-    }
+@@ -1385,4 +1443,35 @@
          let clamped = cache.layout_wrapped_line(text, px(14.), &runs, Some(px(50.)), Some(1));
          assert!(clamped.wrap_boundaries.is_empty());
      }
@@ -231,5 +343,23 @@
 +        assert_eq!(layout.index_for_x(px(0.)), Some(6));
 +        assert_eq!(layout.closest_index_for_x(px(0.)), 6);
 +        assert_eq!(layout.closest_index_for_x(px(30.)), 0);
++    }
++
++    #[test]
++    fn mixed_direction_hit_testing_uses_local_glyph_order() {
++        let mut layout = make_layout(vec![
++            glyph_at(0., 0),
++            glyph_at(10., 1),
++            glyph_at(20., 4),
++            glyph_at(30., 2),
++            glyph_at(40., 6),
++            glyph_at(50., 7),
++        ]);
++        layout.width = px(60.);
++        layout.len = 8;
++        assert_eq!(layout.index_for_x(px(20.)), Some(6));
++        assert_eq!(layout.index_for_x(px(30.)), Some(4));
++        assert_eq!(layout.closest_index_for_x(px(22.)), 6);
++        assert_eq!(layout.closest_index_for_x(px(28.)), 4);
 +    }
  }

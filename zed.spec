@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        24%{?dist}
+Release:        25%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -309,6 +309,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/caja-python/extensions/zed-caja.py
 
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-25
+- Map mixed-direction mouse hit-testing to local RTL glyph boundaries.
+- Avoid forcing a new window only because a matching workspace has a saved database entry.
+
 * Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-24
 - Run Cargo with its default parallelism instead of limiting builds to two jobs.
 - Let the focused GPUI RTL regression tests validate the patched test code directly.

@@ -9,6 +9,9 @@
          } = request
 @@ -1205,1 +1204,0 @@
 -                && env.is_none()
+@@ -1222,1 +1220,1 @@
+-    async fn new(fs: &dyn Fs, db: &workspace::WorkspaceDb, requested: &RequestedPaths) -> Self {
++    async fn new(fs: &dyn Fs, _db: &workspace::WorkspaceDb, requested: &RequestedPaths) -> Self
 @@ -1225,7 +1224,6 @@
              .map(|path| path.path)
              .collect::<Vec<_>>();
@@ -18,11 +21,10 @@
          for path in &paths {
              if fs.is_dir(path).await {
                  joins_restored_windows = false;
-@@ -1235,6 +1233,7 @@
+@@ -1235,6 +1233,6 @@
          }
          let paths = resolved_paths(fs, &paths).await;
          let roots = outermost_paths(&paths);
-+        joins_restored_windows &= !db.has_workspace_for_roots(&roots);
          let repositories = PathList::new(&repository_paths(fs, &roots).await);
          Self {
              paths,
