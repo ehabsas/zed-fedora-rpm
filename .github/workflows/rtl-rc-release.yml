@@ -122,9 +122,11 @@ jobs:
         env:
           FEDORA: ${{ matrix.fedora }}
           ARCH: ${{ matrix.arch }}
+          CARGO_BUILD_JOBS: "2"
         shell: bash
         run: |
           set -Eeuo pipefail
+          echo "Building with CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}"
           OUT="${GITHUB_WORKSPACE}/rpms"
           RPM_TOPDIR="$(rpm --eval '%{_topdir}')"
           install -d "${OUT}" "${RPM_TOPDIR}"
