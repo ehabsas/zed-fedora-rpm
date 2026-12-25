@@ -66,8 +66,7 @@
 +}
 +
 +async fn restore_local_windows(
-
-@@ -1371,16 +1391,24 @@
+@@ -1371,16 +1391,25 @@
              None => {
                  let window = restored_project
                      .get()
