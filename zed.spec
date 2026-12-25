@@ -3,7 +3,7 @@
 Name:           zed
 Version:        1.33.0
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
-Release:        23%{?dist}
+Release:        24%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -185,7 +185,6 @@ grep -Fq 'line_is_rtl' vendor/gpui/crates/gpui_wgpu/src/cosmic_text_system.rs
 grep -Fq 'background_for_glyph' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'background_bounds(' vendor/gpui/crates/gpui/src/text_system/line.rs
 grep -Fq 'fn is_rtl(&self)' vendor/gpui/crates/gpui/src/text_system/line_layout.rs
-grep -Fq 'rtl_hit_testing_uses_logical_edge_indices' vendor/gpui/crates/gpui/src/text_system/line_layout.rs
 grep -Fq 'path.starts_with(root)' crates/zed/src/main.rs
 python3 -m py_compile %{SOURCE1} %{SOURCE5}
 # Dolphin service-menu files use KDE's Type=Service format, not the
@@ -310,6 +309,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/caja-python/extensions/zed-caja.py
 
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-24
+- Run Cargo with its default parallelism instead of limiting builds to two jobs.
+- Let the focused GPUI RTL regression tests validate the patched test code directly.
+
 * Fri Dec 25 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-23
 - Wait for an in-progress workspace restore before dispatching CLI file opens.
 - Map RTL hit-testing to logical line edges instead of byte index zero.
