@@ -11,7 +11,7 @@
 -                && env.is_none()
 @@ -1222,1 +1220,1 @@
 -    async fn new(fs: &dyn Fs, db: &workspace::WorkspaceDb, requested: &RequestedPaths) -> Self {
-+    async fn new(fs: &dyn Fs, _db: &workspace::WorkspaceDb, requested: &RequestedPaths) -> Self
++    async fn new(fs: &dyn Fs, _db: &workspace::WorkspaceDb, requested: &RequestedPaths) -> Self {
 @@ -1225,7 +1224,6 @@
              .map(|path| path.path)
              .collect::<Vec<_>>();
