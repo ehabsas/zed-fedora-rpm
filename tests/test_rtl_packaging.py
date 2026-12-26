@@ -23,11 +23,11 @@ GPUI_CRATES = {
 "sum_tree":"crates/sum_tree"}
 class RtlPackagingTests(unittest.TestCase):
     def test_cargo_uses_its_native_default_parallelism(self):
-        self.assertNotRegex(SPEC, r"(?m)^\\s*export CARGO_BUILD_JOBS=")
+        self.assertNotRegex(SPEC, r"(?m)^\s*export CARGO_BUILD_JOBS=")
         self.assertIn("Leave CARGO_BUILD_JOBS unset", SPEC)
 
     def test_release_and_pinned_gpui_revision(self):
-        self.assertRegex(SPEC,r"(?m)^Release:\s+9%\{\?dist\}$")
+        self.assertRegex(SPEC,r"(?m)^Release:\s+10%\{\?dist\}$")
         self.assertIn("%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",SPEC)
     def test_every_patch_is_declared_copied_and_applied(self):
         for i,name in enumerate(PATCHES):
@@ -72,5 +72,8 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("tests/test_rtl_packaging.py",WORKFLOW)
         self.assertIn('-e "VERSION=${VERSION}"',WORKFLOW)
         self.assertIn('-e "RELEASE=${RELEASE}"',WORKFLOW)
+        self.assertIn("build-rpm:", WORKFLOW)
+        self.assertIn("rpmbuild --rebuild", WORKFLOW)
+        self.assertIn("zed-srpm-fedora-45", WORKFLOW)
 if __name__ == "__main__":
     unittest.main()
