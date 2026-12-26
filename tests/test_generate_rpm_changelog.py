@@ -27,7 +27,7 @@ class ChangelogEscapingTests(unittest.TestCase):
         note = ("A" * 95) + "%(touch PWNED)"
         wrapped = generator.wrap_and_escape_note(note, width=96)
         self.assertEqual(wrapped[0], ("A" * 95) + "%%")
-        self.assertEqual(wrapped[1], "(touch PWNED)")
+        self.assertEqual(wrapped[1], "  (touch PWNED)")
         self.assertTrue(all(line.count("%") % 2 == 0 for line in wrapped))
 
 
