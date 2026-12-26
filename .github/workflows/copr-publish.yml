@@ -68,7 +68,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           install -d -m 0700 "${HOME}/.config"
-          printf '%s\\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
+          printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
 
       - name: Submit SRPM to all four chroots
@@ -82,11 +82,11 @@ jobs:
           VERSION="${VERSION#v}"
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
           BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm" 2>&1)" || {
-            printf '%s\\n' "${BUILD_OUTPUT}"
+            printf '%s\n' "${BUILD_OUTPUT}"
             exit 1
           }
-          printf '%s\\n' "${BUILD_OUTPUT}"
-          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
+          printf '%s\n' "${BUILD_OUTPUT}"
+          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
           [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || {
             echo "::error::Could not extract the COPR build ID from submission output."
             exit 1
@@ -107,5 +107,5 @@ jobs:
           MARKER='<!-- copr-builds-succeeded -->'
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
           if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
-            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\\n\\n'"${MARKER}"
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
           fi
