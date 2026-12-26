@@ -276,7 +276,7 @@ jobs:
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -Eeuo pipefail
-          NOTES="One universal Zed SRPM for Fedora 44/45 on x86_64 and aarch64. COPR builds all binary RPMs; GitHub Actions stops after submission."
+          NOTES="One universal Zed SRPM for Fedora 44/45 on x86_64 and aarch64. COPR builds all binary RPMs; GitHub Actions monitors all four chroots and reports their final status."
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${TAG}" release-assets/* --clobber --repo "${GITHUB_REPOSITORY}"
             gh release edit "${TAG}" --title "Zed ${VERSION} - Fedora SRPM" --notes "${NOTES}" --repo "${GITHUB_REPOSITORY}"
