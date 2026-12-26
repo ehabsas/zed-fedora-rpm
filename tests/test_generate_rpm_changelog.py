@@ -23,6 +23,13 @@ class ChangelogEscapingTests(unittest.TestCase):
         self.assertEqual(once, "%% %% %%%%(x)")
         self.assertEqual(generator.normalize_history(once), once)
 
+    def test_percent_at_96_character_wrap_boundary_is_escaped_intact(self):
+        note = ("A" * 95) + "%(touch PWNED)"
+        wrapped = generator.wrap_and_escape_note(note, width=96)
+        self.assertEqual(wrapped[0], ("A" * 95) + "%%")
+        self.assertEqual(wrapped[1], "(touch PWNED)")
+        self.assertTrue(all(line.count("%") % 2 == 0 for line in wrapped))
+
 
 class ReleaseNumberTests(unittest.TestCase):
     def test_same_upstream_version_increments_rpm_release(self):
