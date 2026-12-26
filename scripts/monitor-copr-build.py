@@ -82,7 +82,7 @@ def main() -> int:
         state = str(field(record, "status", "state") or "").lower()
         print(f"\n{name}: {state}")
         for label, key in (
-            ("Build log", "url_build_log"),
+            ("Build results", "result_url"),
             ("Backend log", "url_backend_log"),
             ("COPR build", "build_url"),
         ):
