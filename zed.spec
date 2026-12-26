@@ -57,7 +57,6 @@ BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
 BuildRequires:  patchelf
 BuildRequires:  patch
-BuildRequires:  python3
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin
@@ -126,17 +125,30 @@ patch --batch --forward -p0 < %{PATCH11}
 # GPUI is supplied as a pinned SRPM source; %prep does not use the network.
 install -d vendor/gpui
 tar -xzf %{SOURCE6} -C vendor/gpui --strip-components=1
-python3 - <<'PY'
-from pathlib import Path
-cargo = Path("Cargo.toml")
-text = cargo.read_text()
-marker = "\n[profile.dev]\n"
-if text.count(marker) != 1:
-    raise SystemExit("Could not find the unique [profile.dev] insertion point")
-patch = "\n# Redirect all GPUI Git workspace packages to the pinned local source.\n[patch.\"https://github.com/zed-industries/gpui\"]\nbench_metrics = { path = \"vendor/gpui/crates/bench_metrics\" }\nderive_refineable = { path = \"vendor/gpui/crates/refineable/derive_refineable\" }\ngpui = { path = \"vendor/gpui/crates/gpui\" }\ngpui_apple = { path = \"vendor/gpui/crates/gpui_apple\" }\ngpui_d3d11 = { path = \"vendor/gpui/crates/gpui_d3d11\" }\ngpui_ios = { path = \"vendor/gpui/crates/gpui_ios\" }\ngpui_linux = { path = \"vendor/gpui/crates/gpui_linux\" }\ngpui_macos = { path = \"vendor/gpui/crates/gpui_macos\" }\ngpui_macros = { path = \"vendor/gpui/crates/gpui_macros\" }\ngpui_platform = { path = \"vendor/gpui/crates/gpui_platform\" }\ngpui_shared_string = { path = \"vendor/gpui/crates/gpui_shared_string\" }\ngpui_util = { path = \"vendor/gpui/crates/gpui_util\" }\ngpui_web = { path = \"vendor/gpui/crates/gpui_web\" }\ngpui_wgpu = { path = \"vendor/gpui/crates/gpui_wgpu\" }\ngpui_windows = { path = \"vendor/gpui/crates/gpui_windows\" }\nhttp_client = { path = \"vendor/gpui/crates/http_client\" }\nrefineable = { path = \"vendor/gpui/crates/refineable\" }\nscheduler = { path = \"vendor/gpui/crates/scheduler\" }\nsum_tree = { path = \"vendor/gpui/crates/sum_tree\" }\n"
-cargo.write_text(text.replace(marker, patch + marker, 1))
-PY
+cat >> Cargo.toml <<'CARGO_PATCH'
 
+# Redirect all GPUI Git workspace packages to the pinned local source.
+[patch."https://github.com/zed-industries/gpui"]
+bench_metrics = { path = "vendor/gpui/crates/bench_metrics" }
+derive_refineable = { path = "vendor/gpui/crates/refineable/derive_refineable" }
+gpui = { path = "vendor/gpui/crates/gpui" }
+gpui_apple = { path = "vendor/gpui/crates/gpui_apple" }
+gpui_d3d11 = { path = "vendor/gpui/crates/gpui_d3d11" }
+gpui_ios = { path = "vendor/gpui/crates/gpui_ios" }
+gpui_linux = { path = "vendor/gpui/crates/gpui_linux" }
+gpui_macos = { path = "vendor/gpui/crates/gpui_macos" }
+gpui_macros = { path = "vendor/gpui/crates/gpui_macros" }
+gpui_platform = { path = "vendor/gpui/crates/gpui_platform" }
+gpui_shared_string = { path = "vendor/gpui/crates/gpui_shared_string" }
+gpui_util = { path = "vendor/gpui/crates/gpui_util" }
+gpui_web = { path = "vendor/gpui/crates/gpui_web" }
+gpui_wgpu = { path = "vendor/gpui/crates/gpui_wgpu" }
+gpui_windows = { path = "vendor/gpui/crates/gpui_windows" }
+http_client = { path = "vendor/gpui/crates/http_client" }
+refineable = { path = "vendor/gpui/crates/refineable" }
+scheduler = { path = "vendor/gpui/crates/scheduler" }
+sum_tree = { path = "vendor/gpui/crates/sum_tree" }
+CARGO_PATCH
 git init
 git add -A
 GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' \
