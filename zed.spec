@@ -4,7 +4,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -269,6 +269,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-11
+- Avoid SIGPIPE when validating the pinned GPUI source archive in the SRPM builder.
+- Add a regression test for complete archive listing before matching the GPUI manifest.
+
 * Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-10
 - Use Cargo's native default build parallelism unless explicitly overridden by the build environment.
 - Add a Fedora 45 x86_64 binary RPM build job and publish its test artifacts from CI.
