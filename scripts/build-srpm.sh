@@ -55,6 +55,7 @@ INTEGRATIONS=(
 for source_file in "${INTEGRATIONS[@]}"; do
   install -m 0644 "/work/packaging/${source_file}" "${TOPDIR}/SOURCES/${source_file}"
 done
+install -m 0755 /work/scripts/apply-gpui-patches.sh "${TOPDIR}/SOURCES/apply-gpui-patches.sh"
 GPUI_RTL_REV="72729192efec27c9f1072f5fba3c272dc38ee2fa"
 grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" /work/zed.spec
 curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
@@ -63,7 +64,7 @@ curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
 tar -tzf "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz" | grep -Fx "gpui-${GPUI_RTL_REV}/Cargo.toml" >/dev/null
 (
   cd "${TOPDIR}/SOURCES"
-  sha256sum v"${VERSION}".tar.gz gpui-"${GPUI_RTL_REV}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" > /work/dist/zed-sources-"${VERSION}".sha256
+  sha256sum v"${VERSION}".tar.gz gpui-"${GPUI_RTL_REV}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" apply-gpui-patches.sh > /work/dist/zed-sources-"${VERSION}".sha256
 )
 printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 printf "%s\n" "${GPUI_RTL_REV}" > "/work/dist/zed-gpui-${VERSION}.commit"

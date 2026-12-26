@@ -4,7 +4,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        13%{?dist}
+Release:        14%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -17,6 +17,7 @@ Source3:        zed-dolphin.desktop
 Source4:        zed-nemo-selected.nemo_action
 Source5:        zed-nemo-background.nemo_action
 Source6:        gpui-%{gpui_rtl_rev}.tar.gz
+Source7:        apply-gpui-patches.sh
 Patch0:         zed-editor-rtl-cursor.patch
 Patch1:         zed-editor-rtl-movement.patch
 Patch2:         zed-editor-rtl-navigation.patch
@@ -57,6 +58,7 @@ BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
 BuildRequires:  patchelf
 BuildRequires:  patch
+BuildRequires:  python3
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin
@@ -117,43 +119,21 @@ patch --batch --forward -p0 < %{PATCH4}
 patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
 
-# GPUI patches target the separate upstream GPUI Git workspace.
-# The pinned archive is an SRPM source, so this step is fully offline.
-install -d vendor/gpui
-tar -xzf %{SOURCE6} -C vendor/gpui --strip-components=1
-(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH7})
-(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH8})
-(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH9})
-(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH10})
-(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH11})
-# GPUI's patched bench_metrics crate inherits this dependency from the
-# top-level Zed workspace, so add it before writing the local source overrides.
-sed -i '/^\[workspace.dependencies\]$/a perf-event = { package = "perf-event2", version = "0.7.4" }' Cargo.toml
-
-cat >> Cargo.toml <<'CARGO_PATCH'
-
-# Redirect all GPUI Git workspace packages to the pinned local source.
-[patch."https://github.com/zed-industries/gpui"]
-bench_metrics = { path = "vendor/gpui/crates/bench_metrics" }
-derive_refineable = { path = "vendor/gpui/crates/refineable/derive_refineable" }
-gpui = { path = "vendor/gpui/crates/gpui" }
-gpui_apple = { path = "vendor/gpui/crates/gpui_apple" }
-gpui_d3d11 = { path = "vendor/gpui/crates/gpui_d3d11" }
-gpui_ios = { path = "vendor/gpui/crates/gpui_ios" }
-gpui_linux = { path = "vendor/gpui/crates/gpui_linux" }
-gpui_macos = { path = "vendor/gpui/crates/gpui_macos" }
-gpui_macros = { path = "vendor/gpui/crates/gpui_macros" }
-gpui_platform = { path = "vendor/gpui/crates/gpui_platform" }
-gpui_shared_string = { path = "vendor/gpui/crates/gpui_shared_string" }
-gpui_util = { path = "vendor/gpui/crates/gpui_util" }
-gpui_web = { path = "vendor/gpui/crates/gpui_web" }
-gpui_wgpu = { path = "vendor/gpui/crates/gpui_wgpu" }
-gpui_windows = { path = "vendor/gpui/crates/gpui_windows" }
-http_client = { path = "vendor/gpui/crates/http_client" }
-refineable = { path = "vendor/gpui/crates/refineable" }
-scheduler = { path = "vendor/gpui/crates/scheduler" }
-sum_tree = { path = "vendor/gpui/crates/sum_tree" }
-CARGO_PATCH
+# Validate GPUI patches against the exact upstream Git revision without
+# adding GPUI to Zed's Cargo workspace or rewriting Cargo.toml/Cargo.lock.
+GPUI_VALIDATION_DIR="../gpui-validation"
+rm -rf "${GPUI_VALIDATION_DIR}"
+install -d "${GPUI_VALIDATION_DIR}"
+tar -xzf %{SOURCE6} -C "${GPUI_VALIDATION_DIR}" --strip-components=1
+(
+    cd "${GPUI_VALIDATION_DIR}"
+    patch --batch --forward -p0 < %{PATCH7}
+    patch --batch --forward -p0 < %{PATCH8}
+    patch --batch --forward -p0 < %{PATCH9}
+    patch --batch --forward -p0 < %{PATCH10}
+    patch --batch --forward -p0 < %{PATCH11}
+)
+rm -rf "${GPUI_VALIDATION_DIR}"
 git init
 git add -A
 GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' \
@@ -175,6 +155,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 rustup toolchain install 1.100.0 --profile minimal \
     --component rustfmt --component clippy --component rust-analyzer --component rust-src \
     --target wasm32-wasip2 --target wasm32-unknown-unknown
+
+# Keep Zed's upstream Git dependency and lockfile intact. Cargo fetches GPUI
+# at the revision pinned by Zed; apply our patches to that Git checkout only.
+%{SOURCE7} "%{gpui_rtl_rev}" "%{_sourcedir}"
 
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
@@ -273,6 +257,11 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-14
+- Keep GPUI as Zed's pinned Cargo Git dependency instead of merging its crates into Zed's workspace.
+- Apply RTL patches to Cargo's fetched GPUI checkout without editing Cargo.toml or Cargo.lock.
+- Validate GPUI patches against the pinned upstream archive during SRPM preparation.
+
 * Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-13
 - Apply the GPUI workspace dependency shim as a shell command before the Cargo manifest heredoc.
 - Keep shell commands out of the generated Cargo.toml file.

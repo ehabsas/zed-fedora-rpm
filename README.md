@@ -22,6 +22,7 @@ If submission or a chroot build fails, inspect the per-chroot result/log links i
 ## Packaging behavior
 
 - Zed is built from upstream source by COPR.
+- GPUI remains Zed's pinned Cargo Git dependency; the packaging build applies the RTL patches to Cargo's fetched GPUI checkout without rewriting Zed's Cargo workspace or lockfile.
 - Upstream self-updating is disabled; updates are delivered through DNF.
 - Configure the COPR_CONFIG repository secret with the complete copr-cli configuration.
 - Enable chroots: fedora-44-x86_64, fedora-45-x86_64, fedora-44-aarch64, fedora-45-aarch64.
