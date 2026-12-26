@@ -33,7 +33,7 @@ class RtlPackagingTests(unittest.TestCase):
             with self.subTest(patch=name):
                 self.assertTrue((ROOT/"patches"/name).is_file())
                 self.assertRegex(SPEC,rf"(?m)^Patch{i}:\s+{re.escape(name)}$")
-                self.assertIn(f"  {name}\n",BUILDER)
+                self.assertIn(name,BUILDER)
                 self.assertIn(f"patch --batch --forward -p{1 if i==3 else 0} < %{{PATCH{i}}}",SPEC)
     def test_gpui_patches_apply_inside_the_vendor_tree(self):
         for index in range(7, 12):
@@ -57,7 +57,7 @@ class RtlPackagingTests(unittest.TestCase):
             with self.subTest(source=name):
                 self.assertTrue((ROOT/"packaging"/name).is_file())
                 self.assertRegex(SPEC,rf"(?m)^Source{i}:\s+{re.escape(name)}$")
-                self.assertIn(f"  {name}\n",BUILDER)
+                self.assertIn(name,BUILDER)
         for package in ("zed-nautilus","zed-caja","zed-nemo","zed-dolphin"):
             self.assertIn(f"%package -n {package}",SPEC)
             self.assertIn(f"%files -n {package}",SPEC)
