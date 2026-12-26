@@ -16,6 +16,26 @@ jobs:
   submit:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+
+      - name: Skip an already successful COPR build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if grep -Fq "${MARKER}" <<< "${BODY}"; then
+            echo "All COPR chroots are already marked successful; refusing duplicate submission."
+            exit 0
+          fi
+
       - name: Download the one SRPM
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,30 +48,46 @@ jobs:
           mkdir srpms
           gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "zed-${VERSION}-${RELEASE}.fc44.src.rpm" --dir srpms
           test -s "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
-      - name: Install COPR CLI
+
+      - name: Install COPR CLI and Python API client
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pip
           python3 -m pip install --user --break-system-packages copr-cli
           echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
       - name: Configure credentials
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
         run: |
           set -Eeuo pipefail
           install -d -m 0700 "${HOME}/.config"
-          printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
+          printf '%s\\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
-      - name: Submit once to all four chroots; do not monitor
+
+      - name: Submit SRPM to all four chroots
         env:
           VERSION: ${{ inputs.version }}
           RELEASE: ${{ inputs.release }}
+        shell: bash
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
-          copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
-      - name: Mark release after COPR accepts the SRPM
+          BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm" 2>&1)" || {
+            printf '%s\\n' "${BUILD_OUTPUT}"
+            exit 1
+          }
+          printf '%s\\n' "${BUILD_OUTPUT}"
+          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
+          [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || {
+            echo "::error::Could not extract the COPR build ID from submission output."
+            exit 1
+          }
+          echo "COPR build: https://copr.fedorainfracloud.org/coprs/ehabsas/zed/build/${BUILD_ID}/"
+          python3 scripts/monitor-copr-build.py "${BUILD_ID}"
+
+      - name: Mark release only after all four chroots succeed
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -60,10 +96,8 @@ jobs:
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
           TAG="v${VERSION}"
-          MARKER='<!-- copr-submission-complete -->'
+          MARKER='<!-- copr-builds-succeeded -->'
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
-          if grep -Fq "${MARKER}" <<< "${BODY}"; then
-            echo "COPR submission is already marked complete."
-            exit 0
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\\n\\n'"${MARKER}"
           fi
-          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
