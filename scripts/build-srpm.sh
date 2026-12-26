@@ -60,7 +60,7 @@ grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" /work/zed.spec
 curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
   "https://github.com/zed-industries/gpui/archive/${GPUI_RTL_REV}.tar.gz" \
   --output "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz"
-tar -tzf "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz" | grep -Fqx "gpui-${GPUI_RTL_REV}/Cargo.toml"
+tar -tzf "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz" | grep -Fx "gpui-${GPUI_RTL_REV}/Cargo.toml" >/dev/null
 (
   cd "${TOPDIR}/SOURCES"
   sha256sum v"${VERSION}".tar.gz gpui-"${GPUI_RTL_REV}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" > /work/dist/zed-sources-"${VERSION}".sha256
