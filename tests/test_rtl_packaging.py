@@ -27,7 +27,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("Leave CARGO_BUILD_JOBS unset", SPEC)
 
     def test_release_and_pinned_gpui_revision(self):
-        self.assertRegex(SPEC,r"(?m)^Release:\s+10%\{\?dist\}$")
+        self.assertRegex(SPEC,r"(?m)^Release:\s+11%\{\?dist\}$")
         self.assertIn("%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",SPEC)
     def test_every_patch_is_declared_copied_and_applied(self):
         for i,name in enumerate(PATCHES):
@@ -53,6 +53,8 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("tar -xzf %{SOURCE6} -C vendor/gpui --strip-components=1",SPEC)
         self.assertIn("gpui-$"+"{GPUI_RTL_REV}.tar.gz",BUILDER)
         self.assertIn("rpmbuild -bp --nodeps",BUILDER)
+        self.assertIn('tar -tzf "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz" | grep -Fx "gpui-${GPUI_RTL_REV}/Cargo.toml" >/dev/null', BUILDER)
+        self.assertNotIn("grep -Fqx", BUILDER)
     def test_file_manager_sources_and_subpackages(self):
         for i,name in enumerate(SOURCES,1):
             with self.subTest(source=name):
