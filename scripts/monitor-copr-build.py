@@ -8,7 +8,7 @@ import sys
 import time
 
 from copr.v3 import Client
-from copr.v3.exceptions import CoprNoResultException
+from copr.v3.exceptions import CoprException, CoprNoResultException
 
 EXPECTED_CHROOTS = {
     "fedora-44-x86_64",
@@ -19,7 +19,7 @@ EXPECTED_CHROOTS = {
 TERMINAL_STATES = {"succeeded", "failed", "canceled", "cancelled", "skipped", "forked", "error"}
 SUCCESS_STATE = "succeeded"
 POLL_INTERVAL_SECONDS = 60
-TIMEOUT_SECONDS = 6 * 60 * 60
+TIMEOUT_SECONDS = 5 * 60 * 60 + 30 * 60
 
 
 def field(record, *names):
@@ -48,6 +48,11 @@ def main() -> int:
                 latest[name] = dict(client.build_chroot_proxy.get(build_id, name))
             except CoprNoResultException:
                 # COPR may not have created this chroot task yet.
+                continue
+            except (CoprException, OSError) as error:
+                # Transient API/network failures must not abort a long-running
+                # monitor; the next polling cycle will retry this chroot.
+                print(f"::warning::{name}: temporary COPR error: {error}", flush=True)
                 continue
 
         missing = EXPECTED_CHROOTS - latest.keys()
