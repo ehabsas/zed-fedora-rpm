@@ -15,9 +15,9 @@ GitHub Actions resolves upstream stable Zed releases, generates the RPM changelo
 
 The GitHub Release contains the single SRPM, exact SPEC, upstream-derived changelog, build metadata, and SHA256SUMS. After publishing it, GitHub Actions submits the same SRPM to COPR for Fedora 44/45 on x86_64 and aarch64.
 
-**GitHub Actions stops as soon as COPR accepts the submission.** It does not monitor chroots, verify build results, or download binary RPMs. COPR owns all four binary builds and their publication.
+After submission, GitHub Actions monitors all four COPR chroots (Fedora 44/45 on x86_64/aarch64) until each reaches a terminal state. The workflow succeeds only when all four builds succeed; a failed, canceled, missing, or timed-out chroot fails the workflow. The GitHub Release is marked with a success marker only after all four builds pass, preventing duplicate submissions on later runs.
 
-If COPR submission fails, retry **Actions → Submit Zed SRPM to COPR** with the existing version and the RPM Release number from the SRPM filename (for example, `1` or `3`); the existing GitHub Release is reused.
+If submission or a chroot build fails, inspect the per-chroot result/log links in the workflow output, then retry **Actions → Submit Zed SRPM to COPR** with the existing version and the RPM Release number from the SRPM filename (for example, `1` or `3`); the existing GitHub Release is reused.
 
 ## Packaging behavior
 
