@@ -47,6 +47,12 @@ def normalize_history(value: str) -> str:
     return re.sub(r"%+", lambda m: m[0] + "%" * (len(m[0]) % 2), value)
 
 
+def wrap_and_escape_note(note: str, width: int = 96) -> list[str]:
+    """Wrap untrusted text first, then escape each complete output line."""
+    wrapped = textwrap.wrap(note, width=width, subsequent_indent="  ") or [note]
+    return [escape_rpm_changelog(part) for part in wrapped]
+
+
 def clean_notes(body: str):
     result = []
     in_fence = False
@@ -173,8 +179,7 @@ def main():
         if not notes:
             notes = [(release.get("name") or tag).strip()]
         for note in notes:
-            wrapped = textwrap.wrap(note, width=96, subsequent_indent="  ") or [note]
-            lines.extend(f"  - {escape_rpm_changelog(part)}" for part in wrapped)
+            lines.extend(f"  - {part}" for part in wrap_and_escape_note(note))
 
     spec = re.sub(
         r"(?m)^Version:.*$",
