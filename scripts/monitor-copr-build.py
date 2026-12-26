@@ -8,6 +8,7 @@ import sys
 import time
 
 from copr.v3 import Client
+from copr.v3.exceptions import CoprNoResultException
 
 EXPECTED_CHROOTS = {
     "fedora-44-x86_64",
@@ -41,28 +42,13 @@ def main() -> int:
 
     print(f"Monitoring COPR build {build_id} for all four Fedora chroots.", flush=True)
     while time.monotonic() < deadline:
-        rows = client.build_chroot_proxy.get_list(build_id)
-        if isinstance(rows, dict):
-            list_values = [value for value in rows.values() if isinstance(value, list)]
-            if len(list_values) == 1:
-                rows = list_values[0]
-            elif all(isinstance(value, dict) for value in rows.values()):
-                rows = [
-                    {"name": name, **dict(value)}
-                    for name, value in rows.items()
-                ]
-            else:
-                raise RuntimeError(
-                    "Unexpected COPR build-chroot response: "
-                    + json.dumps(dict(rows), sort_keys=True)
-                )
-
         latest = {}
-        for row in rows:
-            record = dict(row)
-            name = field(record, "name", "chrootname", "chroot")
-            if name:
-                latest[str(name)] = record
+        for name in EXPECTED_CHROOTS:
+            try:
+                latest[name] = dict(client.build_chroot_proxy.get(build_id, name))
+            except CoprNoResultException:
+                # COPR may not have created this chroot task yet.
+                continue
 
         missing = EXPECTED_CHROOTS - latest.keys()
         states = {
