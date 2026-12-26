@@ -1,13 +1,34 @@
 %global debug_package %{nil}
 
+%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
+
 Name:           zed
 Version:        1.33.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
+
+Source1:        zed-nautilus.py
+Source2:        zed-caja.py
+Source3:        zed-dolphin.desktop
+Source4:        zed-nemo-selected.nemo_action
+Source5:        zed-nemo-background.nemo_action
+Source6:        gpui-%{gpui_rtl_rev}.tar.gz
+Patch0:         zed-editor-rtl-cursor.patch
+Patch1:         zed-editor-rtl-movement.patch
+Patch2:         zed-editor-rtl-navigation.patch
+Patch3:         markdown-preview-bidi-alignment.patch
+Patch4:         zed-cli-restore-window.patch
+Patch5:         zed-search-input-rtl.patch
+Patch6:         zed-editor-rtl-selection.patch
+Patch7:         gpui-rtl-cursor.patch
+Patch8:         gpui-rtl-direction.patch
+Patch9:         gpui-wgpu-rtl-glyph-order.patch
+Patch10:         gpui-rtl-selection-background.patch
+Patch11:         gpui-rtl-selection-highlight.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -35,6 +56,7 @@ BuildRequires:  make
 BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
 BuildRequires:  patchelf
+BuildRequires:  patch
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin
@@ -51,11 +73,69 @@ Zed is a high-performance, multiplayer code editor designed for speed and
 collaboration. This package provides the native Linux editor and command-line
 interface, integrated with Fedora's RPM and desktop environments.
 
-%prep
-%autosetup -n zed-%{version}
+%package -n zed-nautilus
+Summary:        Open files and folders in Zed from Nautilus
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       nautilus-python
 
-# The upstream Linux bundler records the source revision with git. GitHub's
-# release archive has no .git directory, so create a deterministic local one.
+%description -n zed-nautilus
+Adds an optional Open in Zed action to the Nautilus file manager.
+
+%package -n zed-caja
+Summary:        Open files and folders in Zed from Caja
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       python3-caja
+
+%description -n zed-caja
+Adds an optional Open in Zed action to the Caja file manager.
+
+%package -n zed-nemo
+Summary:        Open files and folders in Zed from Nemo
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       nemo-python
+
+%description -n zed-nemo
+Adds optional selected-file and current-folder actions to the Nemo file manager.
+
+%package -n zed-dolphin
+Summary:        Open files and folders in Zed from Dolphin
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       dolphin
+
+%description -n zed-dolphin
+Adds an optional Open in Zed service menu to the Dolphin file manager.
+
+%prep
+%autosetup -N -n zed-%{version}
+
+# Apply Zed patches in dependency order.
+patch --batch --forward -p0 < %{PATCH0}
+patch --batch --forward -p0 < %{PATCH1}
+patch --batch --forward -p0 < %{PATCH2}
+patch --batch --forward -p1 < %{PATCH3}
+patch --batch --forward -p0 < %{PATCH4}
+patch --batch --forward -p0 < %{PATCH5}
+patch --batch --forward -p0 < %{PATCH6}
+patch --batch --forward -p0 < %{PATCH7}
+patch --batch --forward -p0 < %{PATCH8}
+patch --batch --forward -p0 < %{PATCH9}
+patch --batch --forward -p0 < %{PATCH10}
+patch --batch --forward -p0 < %{PATCH11}
+
+# GPUI is supplied as a pinned SRPM source; %prep does not use the network.
+install -d vendor/gpui
+tar -xzf %{SOURCE6} -C vendor/gpui --strip-components=1
+python3 - <<'PY'
+from pathlib import Path
+cargo = Path("Cargo.toml")
+text = cargo.read_text()
+marker = "\n[profile.dev]\n"
+if text.count(marker) != 1:
+    raise SystemExit("Could not find the unique [profile.dev] insertion point")
+patch = "\n# Redirect all GPUI Git workspace packages to the pinned local source.\n[patch.\"https://github.com/zed-industries/gpui\"]\nbench_metrics = { path = \"vendor/gpui/crates/bench_metrics\" }\nderive_refineable = { path = \"vendor/gpui/crates/refineable/derive_refineable\" }\ngpui = { path = \"vendor/gpui/crates/gpui\" }\ngpui_apple = { path = \"vendor/gpui/crates/gpui_apple\" }\ngpui_d3d11 = { path = \"vendor/gpui/crates/gpui_d3d11\" }\ngpui_ios = { path = \"vendor/gpui/crates/gpui_ios\" }\ngpui_linux = { path = \"vendor/gpui/crates/gpui_linux\" }\ngpui_macos = { path = \"vendor/gpui/crates/gpui_macos\" }\ngpui_macros = { path = \"vendor/gpui/crates/gpui_macros\" }\ngpui_platform = { path = \"vendor/gpui/crates/gpui_platform\" }\ngpui_shared_string = { path = \"vendor/gpui/crates/gpui_shared_string\" }\ngpui_util = { path = \"vendor/gpui/crates/gpui_util\" }\ngpui_web = { path = \"vendor/gpui/crates/gpui_web\" }\ngpui_wgpu = { path = \"vendor/gpui/crates/gpui_wgpu\" }\ngpui_windows = { path = \"vendor/gpui/crates/gpui_windows\" }\nhttp_client = { path = \"vendor/gpui/crates/http_client\" }\nrefineable = { path = \"vendor/gpui/crates/refineable\" }\nscheduler = { path = \"vendor/gpui/crates/scheduler\" }\nsum_tree = { path = \"vendor/gpui/crates/sum_tree\" }\n"
+cargo.write_text(text.replace(marker, patch + marker, 1))
+PY
+
 git init
 git add -A
 GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' \
@@ -129,6 +209,19 @@ install -Dpm 0644 \
     "%{buildroot}%{_licensedir}/zed/licenses.md"
 rm -f "%{buildroot}%{_libdir}/zed/licenses.md"
 
+
+# Optional file-manager integrations are split into separate subpackages.
+install -Dpm 0644 %{SOURCE1} \
+    "%{buildroot}%{_datadir}/nautilus-python/extensions/zed.py"
+install -Dpm 0644 %{SOURCE2} \
+    "%{buildroot}%{_datadir}/caja-python/extensions/zed.py"
+install -Dpm 0644 %{SOURCE3} \
+    "%{buildroot}%{_datadir}/kio/servicemenus/zed.desktop"
+install -Dpm 0644 %{SOURCE4} \
+    "%{buildroot}%{_datadir}/nemo/actions/zed-selected.nemo_action"
+install -Dpm 0644 %{SOURCE5} \
+    "%{buildroot}%{_datadir}/nemo/actions/zed-background.nemo_action"
+
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %files
@@ -142,7 +235,30 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/512x512/apps/zed.png
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
+
+%files -n zed-nautilus
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/nautilus-python/extensions/zed.py
+
+%files -n zed-caja
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/caja-python/extensions/zed.py
+
+%files -n zed-nemo
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/nemo/actions/zed-selected.nemo_action
+%{_datadir}/nemo/actions/zed-background.nemo_action
+
+%files -n zed-dolphin
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/kio/servicemenus/zed.desktop
+
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
+- Apply Arabic RTL editor, GPUI rendering, cursor, selection, and navigation fixes.
+- Add optional Nautilus, Caja, Nemo, and Dolphin file-manager integrations.
+- Bundle pinned GPUI sources in the SRPM for offline patch application.
+
 * Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-8
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
