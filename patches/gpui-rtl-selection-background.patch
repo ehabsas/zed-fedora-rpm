@@ -1,0 +1,367 @@
+--- crates/gpui/src/text_system/line.rs
++++ crates/gpui/src/text_system/line.rs
+@@ -795,1 +795,29 @@ fn paint_line_background(
++/// Finds a decoration background by the glyph's logical byte index. Glyphs in
++/// an RTL line are stored in visual order, so their byte indices are not
++/// necessarily increasing.
++/// Computes a background segment's horizontal bounds. Zero-advance glyphs
++/// still need a visible background, centered on the glyph's raster cell.
++fn background_bounds(
++    mut origin: Point<Pixels>,
++    end_x: Pixels,
++    glyph_width: Pixels,
++) -> (Point<Pixels>, Pixels) {
++    if origin.x == end_x {
++        origin.x -= glyph_width.half();
++    }
++    (origin, end_x - origin.x)
++}
++
++fn background_for_glyph(decoration_runs: &[DecorationRun], glyph_index: usize) -> Option<Hsla> {
++    let mut start = 0;
++    for run in decoration_runs {
++        let end = start + run.len as usize;
++        if (start..end).contains(&glyph_index) {
++            return run.background_color;
++        }
++        start = end;
++    }
++    None
++}
++
+ fn paint_line_background(
+@@ -805,7 +819,5 @@ fn paint_line_background(
+     window.paint_layer(|window| {
+-        let mut decoration_runs = decoration_runs.iter();
+         let mut wraps = wrap_boundaries.iter().peekable();
+-        let mut run_end = 0;
+         let mut current_background: Option<(Point<Pixels>, Hsla)> = None;
+         let text_system = window.text_system().clone();
+         let mut glyph_origin = point(
+@@ -847,6 +859,1 @@ fn paint_line_background(
+-                        if glyph.index < run_end {
+-                            background_origin.x = origin.x;
+-                            background_origin.y += line_height;
+-                        } else {
+-                            current_background = None;
+-                        }
++                        current_background = None;
+@@ -868,33 +875,16 @@ fn paint_line_background(
+-                let mut finished_background: Option<(Point<Pixels>, Hsla)> = None;
+-                if glyph.index >= run_end {
+-                    let mut style_run = decoration_runs.next();
+-
+-                    // ignore style runs that apply to a partial glyph
+-                    while let Some(run) = style_run {
+-                        if glyph.index < run_end + (run.len as usize) {
+-                            break;
+-                        }
+-                        run_end += run.len as usize;
+-                        style_run = decoration_runs.next();
+-                    }
+-
+-                    if let Some(style_run) = style_run {
+-                        if let Some((_, background_color)) = &mut current_background
+-                            && style_run.background_color.as_ref() != Some(background_color)
+-                        {
+-                            finished_background = current_background.take();
+-                        }
+-                        if let Some(run_background) = style_run.background_color {
+-                            current_background.get_or_insert((
+-                                point(glyph_origin.x, glyph_origin.y),
+-                                run_background,
+-                            ));
+-                        }
+-                        run_end += style_run.len as usize;
+-                    } else {
+-                        run_end = layout.len;
+-                        finished_background = current_background.take();
+-                    }
++                let glyph_background = background_for_glyph(decoration_runs, glyph.index);
++                let mut finished_background = None;
++                if current_background
++                    .as_ref()
++                    .is_some_and(|(_, current)| Some(*current) != glyph_background)
++                {
++                    finished_background = current_background.take();
++                }
++                if current_background.is_none()
++                    && let Some(background) = glyph_background
++                {
++                    current_background =
++                        Some((point(glyph_origin.x, glyph_origin.y), background));
+                 }
+ 
+                 if let Some((mut background_origin, background_color)) = finished_background {
+@@ -918,9 +918,10 @@ fn paint_line_background(
+-                    let width = glyph_origin.x - background_origin.x;
+-                    if background_origin.x == glyph_origin.x {
+-                        background_origin.x -= max_glyph_size.width.half();
+-                    };
++                    let (background_origin, width) = background_bounds(
++                        background_origin,
++                        glyph_origin.x,
++                        max_glyph_size.width,
++                    );
+                     window.paint_quad(fill(
+                         Bounds {
+                             origin: background_origin,
+                             size: size(width, line_height),
+                         },
+@@ -941,1 +930,65 @@
++#[cfg(test)]
++mod rtl_background_tests {
++    use super::*;
++
++    #[test]
++    fn zero_advance_background_has_visible_bounds() {
++        let origin = point(px(12.0), px(4.0));
++        let (adjusted_origin, width) = background_bounds(origin, px(12.0), px(8.0));
++        assert_eq!(adjusted_origin.x, px(8.0));
++        assert_eq!(adjusted_origin.y, px(4.0));
++        assert_eq!(width, px(4.0));
++    }
++
++    #[test]
++    fn background_lookup_uses_logical_byte_indices() {
++        let first = Hsla::white();
++        let second = Hsla {
++            h: 0.0,
++            s: 0.0,
++            l: 0.0,
++            a: 1.0,
++        };
++        let runs = [
++            DecorationRun {
++                len: 2,
++                color: second,
++                background_color: Some(first),
++                underline: None,
++                strikethrough: None,
++            },
++            DecorationRun {
++                len: 3,
++                color: second,
++                background_color: Some(second),
++                underline: None,
++                strikethrough: None,
++            },
++        ];
++
++        // RTL glyph iteration may visit byte index 4 before byte index 0.
++        assert_eq!(background_for_glyph(&runs, 4), Some(second));
++        assert_eq!(background_for_glyph(&runs, 0), Some(first));
++        assert_eq!(background_for_glyph(&runs, 5), None);
++    }
++
++    #[test]
++    fn mixed_direction_background_ranges_use_utf8_byte_indices() {
++        let text = "abc مرحبا xyz";
++        let start = text.find("مرحبا").unwrap();
++        let end = start + "مرحبا".len();
++        let selected = Hsla::white();
++        let plain = Hsla { h: 0.0, s: 0.0, l: 0.0, a: 1.0 };
++        let runs = [
++            DecorationRun { len: start.try_into().unwrap(), color: plain, background_color: None, underline: None, strikethrough: None },
++            DecorationRun { len: (end - start).try_into().unwrap(), color: plain, background_color: Some(selected), underline: None, strikethrough: None },
++            DecorationRun { len: (text.len() - end).try_into().unwrap(), color: plain, background_color: None, underline: None, strikethrough: None },
++        ];
++
++        for index in [start, start + 2, start + 4, start + 6, start + 8] {
++            assert_eq!(background_for_glyph(&runs, index), Some(selected));
++        }
++        assert_eq!(background_for_glyph(&runs, 0), None);
++    }
++}
+ fn aligned_origin_x(
+
+--- crates/gpui/src/text_system/line_layout.rs
++++ crates/gpui/src/text_system/line_layout.rs
+@@ -248,47 +248,104 @@
+ impl LineLayout {
++    fn is_rtl(&self) -> bool {
++        let first = self.runs.iter().flat_map(|run| run.glyphs.iter()).next();
++        let last = self.runs.iter().rev().flat_map(|run| run.glyphs.iter().rev()).next();
++        first.zip(last).is_some_and(|(first, last)| first.index > last.index)
++    }
++
++    fn visual_glyphs(&self) -> SmallVec<[&ShapedGlyph; 64]> {
++        self.runs
++            .iter()
++            .flat_map(|run| run.glyphs.iter())
++            .collect()
++    }
++
++    fn is_rtl_glyph(glyphs: &[&ShapedGlyph], index: usize, fallback: bool) -> bool {
++        let glyph = glyphs[index];
++        let previous = glyphs[..index]
++            .iter()
++            .rev()
++            .find(|candidate| candidate.index != glyph.index);
++        let next = glyphs[index + 1..]
++            .iter()
++            .find(|candidate| candidate.index != glyph.index);
++
++        previous.is_some_and(|candidate| candidate.index > glyph.index)
++            || next.is_some_and(|candidate| candidate.index < glyph.index)
++            || (previous.is_none() && next.is_none() && fallback)
++    }
++
++    fn boundary_for_glyph(&self, glyphs: &[&ShapedGlyph], index: usize) -> usize {
++        let glyph = glyphs[index];
++        if Self::is_rtl_glyph(glyphs, index, self.is_rtl()) {
++            glyphs
++                .iter()
++                .map(|candidate| candidate.index)
++                .filter(|candidate| *candidate > glyph.index)
++                .min()
++                .unwrap_or(self.len)
++        } else {
++            glyph.index
++        }
++    }
++
++    fn right_edge_index(&self, glyphs: &[&ShapedGlyph]) -> usize {
++        let last = glyphs.len() - 1;
++        if Self::is_rtl_glyph(glyphs, last, self.is_rtl()) {
++            glyphs[last].index
++        } else {
++            self.len
++        }
++    }
++
++    /// The index for the character at the given x coordinate
++    pub fn index_for_x(&self, x: Pixels) -> Option<usize> {
++        if x >= self.width {
++            None
++        } else {
++            let glyphs = self.visual_glyphs();
++            if glyphs.is_empty() {
++                return Some(0);
++            }
++            let index = glyphs.iter().rposition(|glyph| glyph.position.x <= x);
++            Some(match index {
++                Some(index) => self.boundary_for_glyph(&glyphs, index),
++                None => self.boundary_for_glyph(&glyphs, 0),
++            })
++        }
++    }
++
++    /// closest_index_for_x returns the character boundary closest to the given x coordinate
++    /// (e.g. to handle aligning up/down arrow keys)
++    pub fn closest_index_for_x(&self, x: Pixels) -> usize {
++        let glyphs = self.visual_glyphs();
++        if glyphs.is_empty() {
++            return 0;
++        }
++
++        let mut previous_x = glyphs[0].position.x;
++        let mut previous_index = self.boundary_for_glyph(&glyphs, 0);
++        if x <= previous_x {
++            return previous_index;
++        }
++
++        for index in 1..glyphs.len() {
++            let glyph = glyphs[index];
++            let boundary = self.boundary_for_glyph(&glyphs, index);
++            if glyph.position.x >= x {
++                return if glyph.position.x - x < x - previous_x {
++                    boundary
++                } else {
++                    previous_index
++                };
++            }
++            previous_x = glyph.position.x;
++            previous_index = boundary;
++        }
++
++        let right_edge_index = self.right_edge_index(&glyphs);
++        if self.width - x < x - previous_x {
++            right_edge_index
++        } else {
++            previous_index
++        }
++    }
+-    /// The index for the character at the given x coordinate
+-    pub fn index_for_x(&self, x: Pixels) -> Option<usize> {
+-        if x >= self.width {
+-            None
+-        } else {
+-            for run in self.runs.iter().rev() {
+-                for glyph in run.glyphs.iter().rev() {
+-                    if glyph.position.x <= x {
+-                        return Some(glyph.index);
+-                    }
+-                }
+-            }
+-            Some(0)
+-        }
+-    }
+-
+-    /// closest_index_for_x returns the character boundary closest to the given x coordinate
+-    /// (e.g. to handle aligning up/down arrow keys)
+-    pub fn closest_index_for_x(&self, x: Pixels) -> usize {
+-        let mut prev_index = 0;
+-        let mut prev_x = px(0.);
+-
+-        for run in self.runs.iter() {
+-            for glyph in run.glyphs.iter() {
+-                if glyph.position.x >= x {
+-                    if glyph.position.x - x < x - prev_x {
+-                        return glyph.index;
+-                    } else {
+-                        return prev_index;
+-                    }
+-                }
+-                prev_index = glyph.index;
+-                prev_x = glyph.position.x;
+-            }
+-        }
+-
+-        if self.len == 1 {
+-            if x > self.width / 2. {
+-                return 1;
+-            } else {
+-                return 0;
+-            }
+-        }
+-
+-        self.len
+-    }
+@@ -1385,4 +1442,36 @@
+         let clamped = cache.layout_wrapped_line(text, px(14.), &runs, Some(px(50.)), Some(1));
+         assert!(clamped.wrap_boundaries.is_empty());
+     }
++
++    #[test]
++    fn rtl_hit_testing_uses_logical_edge_indices() {
++        let mut layout = make_layout(vec![
++            glyph_at(0., 4),
++            glyph_at(10., 2),
++            glyph_at(20., 0),
++        ]);
++        layout.width = px(30.);
++        layout.len = 6;
++        assert_eq!(layout.index_for_x(px(0.)), Some(6));
++        assert_eq!(layout.closest_index_for_x(px(0.)), 6);
++        assert_eq!(layout.closest_index_for_x(px(30.)), 0);
++    }
++
++    #[test]
++    fn mixed_direction_hit_testing_uses_local_glyph_order() {
++        let mut layout = make_layout(vec![
++            glyph_at(0., 0),
++            glyph_at(10., 1),
++            glyph_at(20., 4),
++            glyph_at(30., 2),
++            glyph_at(40., 6),
++            glyph_at(50., 7),
++        ]);
++        layout.width = px(60.);
++        layout.len = 8;
++        assert_eq!(layout.index_for_x(px(20.)), Some(6));
++        assert_eq!(layout.index_for_x(px(30.)), Some(4));
++        assert_eq!(layout.closest_index_for_x(px(22.)), 6);
++        assert_eq!(layout.closest_index_for_x(px(28.)), 4);
++    }
+ }

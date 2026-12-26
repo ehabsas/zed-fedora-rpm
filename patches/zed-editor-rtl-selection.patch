@@ -1,0 +1,128 @@
+--- crates/editor/src/element.rs
++++ crates/editor/src/element.rs
+@@ -6712,7 +6712,7 @@
+                     ..cmp::min(range.end.row().next_row(), end_row)
+             };
+ 
+-            let highlighted_range = HighlightedRange {
++            let mut highlighted_range = HighlightedRange {
+                 color,
+                 line_height: layout.position_map.line_height,
+                 corner_radius,
+@@ -6764,7 +6764,64 @@
+                     .collect(),
+             };
+ 
+-            highlighted_range.paint(fill, layout.position_map.text_hitbox.bounds, window);
++            // Right-to-left text: a logical range is not one span from x(start) to x(end),
++            // so paint each visual span on its own.
++            let bidi_rows: Vec<_> = row_range
++                .iter_rows()
++                .map(|row| {
++                    let line = &layout.position_map.line_layouts[row.minus(start_row) as usize];
++                    let from = if row == range.start.row() {
++                        range.start.column() as usize
++                    } else {
++                        0
++                    };
++                    let to = if row == range.end.row() {
++                        range.end.column() as usize
++                    } else {
++                        line.len
++                    };
++                    let mut spans = line.bidi_x_ranges_for_range(from..to)?;
++                    if row != range.end.row() {
++                        spans.push(line.width..line.width + line_end_overshoot);
++                    }
++                    let origin_x = layout.content_origin.x
++                        + line.alignment_offset(layout.text_align, layout.content_width)
++                        - Pixels::from(layout.position_map.scroll_pixel_position.x);
++                    Some((spans, origin_x))
++                })
++                .collect();
++
++            let bounds = layout.position_map.text_hitbox.bounds;
++            if bidi_rows.iter().all(Option::is_none) {
++                highlighted_range.paint(fill, bounds, window);
++                return;
++            }
++
++            let lines = std::mem::take(&mut highlighted_range.lines);
++            for (ix, (line, bidi)) in lines.into_iter().zip(bidi_rows).enumerate() {
++                let start_y =
++                    highlighted_range.start_y + ix as f32 * highlighted_range.line_height;
++                let spans = match bidi {
++                    Some((spans, origin_x)) => spans
++                        .into_iter()
++                        .map(|span| HighlightedRangeLine {
++                            start_x: origin_x + span.start,
++                            end_x: origin_x + span.end,
++                        })
++                        .collect(),
++                    None => vec![line],
++                };
++                for span in spans {
++                    HighlightedRange {
++                        start_y,
++                        line_height: highlighted_range.line_height,
++                        lines: vec![span],
++                        color,
++                        corner_radius,
++                    }
++                    .paint(fill, bounds, window);
++                }
++            }
+         }
+     }
+ 
+@@ -8508,6 +8565,50 @@
+         Some(fragment_start_x + range.start..fragment_start_x + range.end)
+     }
+ 
++    /// Visual spans for a logical byte range, or `None` if no part of it needs bidi handling.
++    pub fn bidi_x_ranges_for_range(&self, range: Range<usize>) -> Option<Vec<Range<Pixels>>> {
++        let mut fragment_start_x = Pixels::ZERO;
++        let mut fragment_start_index = 0;
++        let mut spans = Vec::new();
++        let mut has_rtl = false;
++
++        for fragment in &self.fragments {
++            let (len, width) = match fragment {
++                LineFragment::Text(shaped_line) => (shaped_line.len, shaped_line.width),
++                LineFragment::Element { len, size, .. } => (*len, size.width),
++            };
++            let end_index = fragment_start_index + len;
++            let local = range.start.max(fragment_start_index)..range.end.min(end_index);
++            if local.start < local.end {
++                let local = local.start - fragment_start_index..local.end - fragment_start_index;
++                let ranges = match fragment {
++                    LineFragment::Text(shaped_line) => {
++                        match shaped_line.bidi_x_ranges_for_range(local.clone()) {
++                            Some(ranges) => {
++                                has_rtl = true;
++                                ranges
++                            }
++                            None => vec![
++                                shaped_line.x_for_index(local.start)
++                                    ..shaped_line.x_for_index(local.end),
++                            ],
++                        }
++                    }
++                    LineFragment::Element { .. } => vec![Pixels::ZERO..width],
++                };
++                spans.extend(
++                    ranges
++                        .into_iter()
++                        .map(|r| fragment_start_x + r.start..fragment_start_x + r.end),
++                );
++            }
++            fragment_start_x += width;
++            fragment_start_index = end_index;
++        }
++
++        has_rtl.then_some(spans)
++    }
++
+     pub fn caret_x_for_index(&self, index: usize) -> Pixels {
+         match self.text_fragment_for_index(index) {
+             Some((fragment_start_x, fragment_start_index, shaped_line)) => {

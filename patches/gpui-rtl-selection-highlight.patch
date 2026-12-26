@@ -1,0 +1,106 @@
+--- crates/gpui/src/text_system/line.rs
++++ crates/gpui/src/text_system/line.rs
+@@ -290,6 +290,68 @@
+             .collect()
+     }
+ 
++    /// The visual spans, sorted left to right, covering a logical byte range of a line that
++    /// contains right-to-left text. Mixed-direction text can yield more than one span.
++    /// Returns `None` for lines with no right-to-left text.
++    pub fn bidi_x_ranges_for_range(&self, range: Range<usize>) -> Option<Vec<Range<Pixels>>> {
++        if self.len() != self.text.len() || self.text.is_ascii() {
++            return None;
++        }
++        let levels = line_bidi_levels(&self.text);
++        if !levels.iter().any(|level| level.is_rtl()) {
++            return None;
++        }
++
++        let glyphs = self.grapheme_start_glyphs();
++        let mut starts: Vec<usize> = glyphs.iter().map(|glyph| glyph.index).collect();
++        starts.sort_unstable();
++        starts.dedup();
++
++        let mut spans = Vec::new();
++        for (position, &start) in starts.iter().enumerate() {
++            let end = starts.get(position + 1).copied().unwrap_or(self.len());
++            let selected = range.start.max(start)..range.end.min(end);
++            if selected.start >= selected.end {
++                continue;
++            }
++            let x_start = glyphs
++                .iter()
++                .filter(|glyph| glyph.index == start)
++                .map(|glyph| glyph.position.x)
++                .reduce(Pixels::min)?;
++            let x_end = glyphs
++                .iter()
++                .filter(|glyph| glyph.index != start && glyph.position.x > x_start)
++                .map(|glyph| glyph.position.x)
++                .reduce(Pixels::min)
++                .unwrap_or(self.width);
++
++            // A ligature (e.g. lam-alef) is split evenly between its graphemes.
++            let count = |range: Range<usize>| {
++                self.text.get(range).map_or(0, |text| text.graphemes(true).count()) as f32
++            };
++            let total = count(start..end).max(1.);
++            let from = count(start..selected.start) / total;
++            let to = count(start..selected.end) / total;
++            let width = x_end - x_start;
++            spans.push(if levels[start].is_rtl() {
++                x_end - width * to..x_end - width * from
++            } else {
++                x_start + width * from..x_start + width * to
++            });
++        }
++
++        spans.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap_or(std::cmp::Ordering::Equal));
++        let mut merged: Vec<Range<Pixels>> = Vec::new();
++        for span in spans {
++            match merged.last_mut() {
++                Some(last) if span.start <= last.end + px(0.5) => last.end = last.end.max(span.end),
++                _ => merged.push(span),
++            }
++        }
++        Some(merged)
++    }
++
+     /// Paint the line of text to the window.
+     pub fn paint(
+         &self,
+@@ -1278,6 +1340,34 @@
+     }
+ 
+     #[test]
++    fn rtl_selection_ranges() {
++        // alef, bet, gimel: two bytes each, drawn right to left.
++        let line = make_shaped_line(
++            "\u{5d0}\u{5d1}\u{5d2}",
++            &[(4, 0.), (2, 10.), (0, 20.)],
++            30.,
++            &[],
++        );
++        assert_eq!(line.bidi_x_ranges_for_range(0..2), Some(vec![px(20.)..px(30.)]));
++        assert_eq!(line.bidi_x_ranges_for_range(2..6), Some(vec![px(0.)..px(20.)]));
++        assert_eq!(line.bidi_x_ranges_for_range(0..6), Some(vec![px(0.)..px(30.)]));
++    }
++
++    #[test]
++    fn rtl_selection_across_directions_is_split() {
++        let line = make_shaped_line(
++            "a \u{5d0}\u{5d1} b",
++            &[(0, 0.), (1, 10.), (4, 20.), (2, 30.), (6, 40.), (7, 50.)],
++            60.,
++            &[],
++        );
++        assert_eq!(
++            line.bidi_x_ranges_for_range(0..4),
++            Some(vec![px(0.)..px(20.), px(30.)..px(40.)])
++        );
++    }
++
++    #[test]
+     fn test_caret_x_for_index() {
+         let left_to_right = make_shaped_line("ab", &[(0, 0.), (1, 10.)], 20., &[]);
+         let right_to_left = make_shaped_line(
