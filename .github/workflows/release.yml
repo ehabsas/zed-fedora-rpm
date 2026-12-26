@@ -82,7 +82,7 @@ jobs:
           if RELEASE_BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body 2>/dev/null)"; then
             if [[ "${FORCE}" != "true" ]] && grep -Fq '<!-- copr-builds-succeeded -->' <<< "${RELEASE_BODY}"; then
               SHOULD_BUILD=false
-              echo "GitHub Release ${TAG} has a successful COPR submission marker; skipping."
+              echo "GitHub Release ${TAG} has a successful all-chroots COPR marker; skipping."
             else
               echo "::notice::GitHub Release ${TAG} exists without a COPR completion marker; recovering the incomplete release."
             fi
