@@ -116,15 +116,16 @@ patch --batch --forward -p1 < %{PATCH3}
 patch --batch --forward -p0 < %{PATCH4}
 patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
-patch --batch --forward -p0 < %{PATCH7}
-patch --batch --forward -p0 < %{PATCH8}
-patch --batch --forward -p0 < %{PATCH9}
-patch --batch --forward -p0 < %{PATCH10}
-patch --batch --forward -p0 < %{PATCH11}
 
-# GPUI is supplied as a pinned SRPM source; %prep does not use the network.
+# GPUI patches target the separate upstream GPUI Git workspace.
+# The pinned archive is an SRPM source, so this step is fully offline.
 install -d vendor/gpui
 tar -xzf %{SOURCE6} -C vendor/gpui --strip-components=1
+(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH7})
+(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH8})
+(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH9})
+(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH10})
+(cd vendor/gpui && patch --batch --forward -p0 < %{PATCH11})
 cat >> Cargo.toml <<'CARGO_PATCH'
 
 # Redirect all GPUI Git workspace packages to the pinned local source.

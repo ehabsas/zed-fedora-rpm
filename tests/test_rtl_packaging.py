@@ -32,6 +32,13 @@ class RtlPackagingTests(unittest.TestCase):
                 self.assertRegex(SPEC,rf"(?m)^Patch{i}:\s+{re.escape(name)}$")
                 self.assertIn(f"  {name}\n",BUILDER)
                 self.assertIn(f"patch --batch --forward -p{1 if i==3 else 0} < %{{PATCH{i}}}",SPEC)
+    def test_gpui_patches_apply_inside_the_vendor_tree(self):
+        for index in range(7, 12):
+            self.assertIn(
+                f"(cd vendor/gpui && patch --batch --forward -p0 < %{{PATCH{index}}})",
+                SPEC,
+            )
+
     def test_all_gpui_workspace_crates_are_patched_locally(self):
         self.assertIn('[patch."https://github.com/zed-industries/gpui"]',SPEC)
         for name,path in GPUI_CRATES.items():
