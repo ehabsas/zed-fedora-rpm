@@ -12,6 +12,11 @@ on:
       release: { description: RPM Release number from the GitHub Release SRPM, required: true, type: string }
 permissions:
   contents: write
+
+concurrency:
+  group: zed-copr-${{ inputs.version }}
+  cancel-in-progress: false
+
 jobs:
   submit:
     runs-on: ubuntu-24.04
