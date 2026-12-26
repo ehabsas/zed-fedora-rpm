@@ -90,23 +90,3 @@
                  restored_in_time = false;
                  break;
              }
--                    cx.spawn(async move |_| {
--                        restoring.await.log_err();
--                    })
--                    .detach();
--                restored_in_time = false;
--                break;
-+                // Wait for restoration before dispatching the CLI open.
-+                // Otherwise startup can create a second window.
-+                match restoring.await {
-+                    Ok(window) => {
-+                        window
-+                            .update(cx, |_, window, _| window.activate_window())
-+                            .log_err();
-+                    }
-+                    Err(error) => {
-+                        log::error!("Failed to restore workspace: {error:#}");
-+                        error_count += 1;
-+                        restored_in_time = false;
-+                    }
-+                }
