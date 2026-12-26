@@ -59,7 +59,7 @@
 +}
 +
 +async fn restore_local_windows(
-@@ -1379,4 +1399,13 @@
+@@ -1379,8 +1399,18 @@
 -                    cx.spawn(async move |_| {
 -                        restoring.await.log_err();
 -                    })
@@ -78,3 +78,7 @@
 +                            restored_in_time = false;
 +                        }
 +                    }
+                 }
+                 restored_in_time = false;
+                 break;
+             }
