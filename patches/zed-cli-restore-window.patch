@@ -21,13 +21,6 @@
          for path in &paths {
              if fs.is_dir(path).await {
                  joins_restored_windows = false;
-@@ -1235,6 +1233,6 @@
-         }
-         let paths = resolved_paths(fs, &paths).await;
-         let roots = outermost_paths(&paths);
-         let repositories = PathList::new(&repository_paths(fs, &roots).await);
-         Self {
-             paths,
 @@ -1250,9 +1249,7 @@
          }
          let roots = resolved_paths(fs, roots).await;
