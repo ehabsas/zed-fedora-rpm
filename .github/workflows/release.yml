@@ -47,7 +47,6 @@ jobs:
           fetch-depth: 0
 
       - name: Resolve stable upstream version and idempotency
-        if: steps.schedule_gate.outputs.run_allowed == 'true'
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
