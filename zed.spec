@@ -4,7 +4,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -161,7 +161,7 @@ git -c user.name='Fedora RPM Build' \
 %build
 export PATH="${HOME}/.cargo/bin:${PATH}"
 export ZED_UPDATE_EXPLANATION="Zed is managed by RPM. Update it with DNF."
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+# Leave CARGO_BUILD_JOBS unset so Cargo uses its native host parallelism.
 export CC=/usr/bin/clang
 export LLD=/usr/bin/ld.lld
 
@@ -269,6 +269,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-10
+- Use Cargo's native default build parallelism unless explicitly overridden by the build environment.
+- Add a Fedora 45 x86_64 binary RPM build job and publish its test artifacts from CI.
+
 * Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
 - Apply Arabic RTL editor, GPUI rendering, cursor, selection, and navigation fixes.
 - Add optional Nautilus, Caja, Nemo, and Dolphin file-manager integrations.
