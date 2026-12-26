@@ -45,6 +45,14 @@ jobs:
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test "$(find dist -maxdepth 1 -type f -name '*.src.rpm' -size +0c | wc -l)" -eq 1
 
+      - name: Upload Fedora ${{ matrix.fedora-version }} SRPM for binary build
+        uses: actions/upload-artifact@v4
+        with:
+          name: zed-srpm-fedora-${{ matrix.fedora-version }}
+          path: dist/*.src.rpm
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Parse SPEC with Fedora RPM tooling
         run: |
           set -Eeuo pipefail
@@ -72,6 +80,12 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
+      - name: Download Fedora 45 SRPM
+        uses: actions/download-artifact@v4
+        with:
+          name: zed-srpm-fedora-45
+          path: dist/srpm
+
       - name: Free runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
@@ -83,8 +97,8 @@ jobs:
           docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work fedora:45 \
             bash -Eeuo pipefail -c '
               dnf -y install dnf-plugins-core rpm-build
-              dnf -y builddep /work/rpmbuild/SPECS/zed.spec
-              rpmbuild -bb --nodeps --define "_topdir /work/rpmbuild" /work/rpmbuild/SPECS/zed.spec
+              dnf -y builddep /work/dist/srpm/zed-*.src.rpm
+              rpmbuild --rebuild --nodeps --define "_topdir /work/rpmbuild" /work/dist/srpm/zed-*.src.rpm
               install -d /work/dist/binary-rpms
               find /work/rpmbuild/RPMS -type f -name "*.rpm" -exec cp -v {} /work/dist/binary-rpms/ \;
               test "$(find /work/dist/binary-rpms -maxdepth 1 -type f -name "*.rpm" | wc -l)" -ge 5
