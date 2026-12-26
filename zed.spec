@@ -161,6 +161,7 @@ git -c user.name='Fedora RPM Build' \
 %build
 export PATH="${HOME}/.cargo/bin:${PATH}"
 export ZED_UPDATE_EXPLANATION="Zed is managed by RPM. Update it with DNF."
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 export CC=/usr/bin/clang
 export LLD=/usr/bin/ld.lld
 

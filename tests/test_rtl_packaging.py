@@ -22,6 +22,9 @@ GPUI_CRATES = {
 "http_client":"crates/http_client","refineable":"crates/refineable","scheduler":"crates/scheduler",
 "sum_tree":"crates/sum_tree"}
 class RtlPackagingTests(unittest.TestCase):
+    def test_build_uses_a_safe_default_cargo_parallelism(self):
+        self.assertIn('export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"', SPEC)
+
     def test_release_and_pinned_gpui_revision(self):
         self.assertRegex(SPEC,r"(?m)^Release:\s+9%\{\?dist\}$")
         self.assertIn("%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",SPEC)
