@@ -3,7 +3,6 @@ name: Fully automated Zed RPM release
 on:
   schedule:
     - cron: "0 1 * * *"
-    - cron: "0 2 * * *"
   workflow_dispatch:
     inputs:
       version:
@@ -81,7 +80,7 @@ jobs:
 
           SHOULD_BUILD=true
           if RELEASE_BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body 2>/dev/null)"; then
-            if [[ "${FORCE}" != "true" ]] && grep -Fq '<!-- copr-submission-complete -->' <<< "${RELEASE_BODY}"; then
+            if [[ "${FORCE}" != "true" ]] && grep -Fq '<!-- copr-builds-succeeded -->' <<< "${RELEASE_BODY}"; then
               SHOULD_BUILD=false
               echo "GitHub Release ${TAG} has a successful COPR submission marker; skipping."
             else
