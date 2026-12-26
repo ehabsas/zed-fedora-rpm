@@ -59,25 +59,15 @@
 +}
 +
 +async fn restore_local_windows(
-@@ -1371,16 +1390,25 @@
-             None => {
-                 let window = restored_project
-                     .get()
-                     .and_then(|project| cx.update(|cx| window_of_project(project, cx)));
-                 if let Some(window) = window {
-                     window
-                         .update(cx, |_, window, _| window.activate_window())
-                         .log_err();
+@@ -1379,6 +1398,14 @@
 -                    cx.spawn(async move |_| {
 -                        restoring.await.log_err();
 -                    })
 -                    .detach();
-                 }
 -                restored_in_time = false;
 -                break;
-+                // Do not dispatch the CLI open while this workspace is still
-+                // restoring. Doing so can create a second window beside the
-+                // session window that finishes restoring in the background.
++                // Wait for restoration before dispatching the CLI open.
++                // Otherwise startup can create a second window.
 +                match restoring.await {
 +                    Ok(window) => {
 +                        window
@@ -90,4 +80,3 @@
 +                        restored_in_time = false;
 +                    }
 +                }
-             }
