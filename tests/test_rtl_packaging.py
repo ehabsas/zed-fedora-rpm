@@ -27,7 +27,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("Leave CARGO_BUILD_JOBS unset", SPEC)
 
     def test_release_and_pinned_gpui_revision(self):
-        self.assertRegex(SPEC,r"(?m)^Release:\s+12%\{\?dist\}$")
+        self.assertRegex(SPEC,r"(?m)^Release:\s+13%\{\?dist\}$")
         self.assertIn("%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",SPEC)
     def test_every_patch_is_declared_copied_and_applied(self):
         for i,name in enumerate(PATCHES):
@@ -46,6 +46,8 @@ class RtlPackagingTests(unittest.TestCase):
     def test_all_gpui_workspace_crates_are_patched_locally(self):
         self.assertIn('[patch."https://github.com/zed-industries/gpui"]',SPEC)
         self.assertIn('perf-event = { package = "perf-event2", version = "0.7.4" }', SPEC)
+        self.assertIn("sed -i", SPEC)
+        self.assertLess(SPEC.index("sed -i"), SPEC.index("cat >> Cargo.toml"))
         for name,path in GPUI_CRATES.items():
             with self.subTest(crate=name):
                 self.assertIn(f'{name} = {{ path = "vendor/gpui/{path}" }}',SPEC)
