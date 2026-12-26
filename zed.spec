@@ -132,6 +132,7 @@ rm -f "%{buildroot}%{_libdir}/zed/licenses.md"
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %files
+%dir %{_licensedir}/zed
 %license %{_licensedir}/zed/LICENSE-GPL
 %license %{_licensedir}/zed/LICENSE-APACHE
 %license %{_licensedir}/zed/licenses.md
