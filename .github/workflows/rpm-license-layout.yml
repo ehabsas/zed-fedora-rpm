@@ -1,0 +1,32 @@
+name: RPM License Layout Test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "zed.spec"
+      - "tests/test_rpm_license_layout.sh"
+      - ".github/workflows/rpm-license-layout.yml"
+  pull_request:
+    paths:
+      - "zed.spec"
+      - "tests/test_rpm_license_layout.sh"
+      - ".github/workflows/rpm-license-layout.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  license-layout:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install RPM build tools
+        run: dnf install -y rpm-build rpm
+
+      - name: Check RPM license file placement
+        run: bash tests/test_rpm_license_layout.sh

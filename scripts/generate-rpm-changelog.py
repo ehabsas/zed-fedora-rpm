@@ -37,6 +37,22 @@ def github_json(url: str, token: str):
         return json.load(response)
 
 
+def escape_rpm_changelog(value: str) -> str:
+    """Escape raw, untrusted text. Apply exactly once, after line wrapping."""
+    return value.replace("%", "%%")
+
+
+def normalize_history(value: str) -> str:
+    """Make every run of % even, without changing already escaped history."""
+    return re.sub(r"%+", lambda m: m[0] + "%" * (len(m[0]) % 2), value)
+
+
+def wrap_and_escape_note(note: str, width: int = 96) -> list[str]:
+    """Wrap untrusted text first, then escape each complete output line."""
+    wrapped = textwrap.wrap(note, width=width, subsequent_indent="  ") or [note]
+    return [escape_rpm_changelog(part) for part in wrapped]
+
+
 def clean_notes(body: str):
     result = []
     in_fence = False
@@ -87,7 +103,7 @@ def historical_changelog_entries(old: str, target_version: str) -> str:
                 continue
             seen.add(nvr)
         kept.append(entry)
-    return "\n\n".join(kept)
+    return "\n\n".join(normalize_history(entry) for entry in kept)
 
 
 def main():
@@ -155,16 +171,15 @@ def main():
         "- Build and package the upstream release for Fedora.",
     ]
     for _, release in releases:
-        tag = release["tag_name"]
+        tag = escape_rpm_changelog(release["tag_name"])
         published = release.get("published_at") or release.get("created_at") or ""
-        date_label = published[:10] if published else "date unavailable"
+        date_label = escape_rpm_changelog(published[:10]) if published else "date unavailable"
         notes = clean_notes(release.get("body", ""))
         lines.append(f"- Upstream {tag} ({date_label}):")
         if not notes:
             notes = [(release.get("name") or tag).strip()]
         for note in notes:
-            wrapped = textwrap.wrap(note, width=96, subsequent_indent="  ") or [note]
-            lines.extend(f"  - {part}" for part in wrapped)
+            lines.extend(f"  - {part}" for part in wrap_and_escape_note(note))
 
     spec = re.sub(
         r"(?m)^Version:.*$",
