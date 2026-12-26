@@ -42,6 +42,21 @@ def main() -> int:
     print(f"Monitoring COPR build {build_id} for all four Fedora chroots.", flush=True)
     while time.monotonic() < deadline:
         rows = client.build_chroot_proxy.get_list(build_id)
+        if isinstance(rows, dict):
+            list_values = [value for value in rows.values() if isinstance(value, list)]
+            if len(list_values) == 1:
+                rows = list_values[0]
+            elif all(isinstance(value, dict) for value in rows.values()):
+                rows = [
+                    {"name": name, **dict(value)}
+                    for name, value in rows.items()
+                ]
+            else:
+                raise RuntimeError(
+                    "Unexpected COPR build-chroot response: "
+                    + json.dumps(dict(rows), sort_keys=True)
+                )
+
         latest = {}
         for row in rows:
             record = dict(row)
