@@ -14,6 +14,7 @@ mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 # a second, hand-maintained %files section in this test.
 awk '
     /^%files$/ { in_files = 1; next }
+    /^%files[[:space:]]/ { in_files = 0 }
     /^%changelog$/ { in_files = 0 }
     in_files && /^%license[[:space:]]/ { print }
 ' zed.spec > "${WORK}/license-files.list"
