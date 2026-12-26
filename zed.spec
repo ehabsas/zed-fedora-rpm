@@ -4,7 +4,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        12%{?dist}
+Release:        13%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -126,11 +126,11 @@ tar -xzf %{SOURCE6} -C vendor/gpui --strip-components=1
 (cd vendor/gpui && patch --batch --forward -p0 < %{PATCH9})
 (cd vendor/gpui && patch --batch --forward -p0 < %{PATCH10})
 (cd vendor/gpui && patch --batch --forward -p0 < %{PATCH11})
-cat >> Cargo.toml <<'CARGO_PATCH'
-
-# GPUI's patched bench_metrics crate is resolved as part of Zed's workspace.
-# Provide its inherited Linux-only dependency in the active workspace manifest.
+# GPUI's patched bench_metrics crate inherits this dependency from the
+# top-level Zed workspace, so add it before writing the local source overrides.
 sed -i '/^\[workspace.dependencies\]$/a perf-event = { package = "perf-event2", version = "0.7.4" }' Cargo.toml
+
+cat >> Cargo.toml <<'CARGO_PATCH'
 
 # Redirect all GPUI Git workspace packages to the pinned local source.
 [patch."https://github.com/zed-industries/gpui"]
@@ -273,6 +273,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-13
+- Apply the GPUI workspace dependency shim as a shell command before the Cargo manifest heredoc.
+- Keep shell commands out of the generated Cargo.toml file.
+
 * Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-12
 - Provide GPUI bench_metrics inherited perf-event dependency in the patched Zed workspace.
 
