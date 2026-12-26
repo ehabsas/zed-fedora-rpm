@@ -63,3 +63,37 @@ jobs:
           grep -q '^Name:[[:space:]]*zed$' zed.spec
           grep -q '^ExclusiveArch:[[:space:]]*x86_64 aarch64$' zed.spec
           grep -Eq '^Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+$' zed.spec
+
+  build-rpm:
+    name: Build test RPMs (Fedora 45 x86_64)
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+
+      - name: Build binary RPMs from the generated SRPM
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work fedora:45 \
+            bash -Eeuo pipefail -c '
+              dnf -y install dnf-plugins-core rpm-build
+              dnf -y builddep /work/rpmbuild/SPECS/zed.spec
+              rpmbuild -bb --nodeps --define "_topdir /work/rpmbuild" /work/rpmbuild/SPECS/zed.spec
+              install -d /work/dist/binary-rpms
+              find /work/rpmbuild/RPMS -type f -name "*.rpm" -exec cp -v {} /work/dist/binary-rpms/ \;
+              test "$(find /work/dist/binary-rpms -maxdepth 1 -type f -name "*.rpm" | wc -l)" -ge 5
+            '
+
+      - name: Upload test RPM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zed-1.33.0-10-fedora-45-x86_64-rpms
+          path: dist/binary-rpms/*.rpm
+          if-no-files-found: error
+          retention-days: 14
