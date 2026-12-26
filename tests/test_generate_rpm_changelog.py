@@ -14,6 +14,26 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(generator)
 
 
+class ChangelogEscapingTests(unittest.TestCase):
+    def test_release_notes_escape_rpm_macro_and_shell_expansion(self):
+        notes = generator.clean_notes("Injected %(touch PWNED) and %{expand:bad} 100%")
+        self.assertEqual(
+            notes,
+            ["Injected %%(touch PWNED) and %%{expand:bad} 100%%"],
+        )
+
+    def test_release_name_fallback_is_escaped(self):
+        self.assertEqual(
+            generator.escape_rpm_changelog("Release %(touch PWNED)"),
+            "Release %%(touch PWNED)",
+        )
+
+    def test_existing_history_escapes_untrusted_macro_text(self):
+        history = "* Tue Dec 22 2026 Packager <rpm@example.com> - 1.32.0-1\\n- Old %(touch PWNED) note"
+        result = generator.historical_changelog_entries(history, "1.33.0")
+        self.assertIn("%%(touch PWNED)", result)
+
+
 class ReleaseNumberTests(unittest.TestCase):
     def test_same_upstream_version_increments_rpm_release(self):
         spec = "Name: zed\nVersion: 1.33.0\nRelease: 2%{?dist}\n"

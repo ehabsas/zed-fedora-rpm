@@ -37,6 +37,11 @@ def github_json(url: str, token: str):
         return json.load(response)
 
 
+def escape_rpm_changelog(value: str) -> str:
+    """Escape RPM macro introducers in untrusted changelog text."""
+    return re.sub(r"%(?!%)", "%%", value)
+
+
 def clean_notes(body: str):
     result = []
     in_fence = False
@@ -55,7 +60,7 @@ def clean_notes(body: str):
         line = line.replace(chr(96), "")
         line = re.sub(r"\s+", " ", line).strip()
         if line:
-            result.append(line)
+            result.append(escape_rpm_changelog(line))
     return result
 
 
@@ -87,7 +92,7 @@ def historical_changelog_entries(old: str, target_version: str) -> str:
                 continue
             seen.add(nvr)
         kept.append(entry)
-    return "\n\n".join(kept)
+    return "\n\n".join(escape_rpm_changelog(entry) for entry in kept)
 
 
 def main():
@@ -155,13 +160,13 @@ def main():
         "- Build and package the upstream release for Fedora.",
     ]
     for _, release in releases:
-        tag = release["tag_name"]
+        tag = escape_rpm_changelog(release["tag_name"])
         published = release.get("published_at") or release.get("created_at") or ""
-        date_label = published[:10] if published else "date unavailable"
+        date_label = escape_rpm_changelog(published[:10]) if published else "date unavailable"
         notes = clean_notes(release.get("body", ""))
         lines.append(f"- Upstream {tag} ({date_label}):")
         if not notes:
-            notes = [(release.get("name") or tag).strip()]
+            notes = [escape_rpm_changelog((release.get("name") or tag).strip())]
         for note in notes:
             wrapped = textwrap.wrap(note, width=96, subsequent_indent="  ") or [note]
             lines.extend(f"  - {part}" for part in wrapped)
