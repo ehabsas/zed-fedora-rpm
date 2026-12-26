@@ -120,6 +120,10 @@ install -Dpm 0644 \
     "%{buildroot}%{_libdir}/zed/share/icons/hicolor/1024x1024/apps/zed.png" \
     "%{buildroot}%{_datadir}/icons/hicolor/1024x1024/apps/zed.png"
 
+install -Dpm 0644 LICENSE-GPL \
+    "%{buildroot}%{_licensedir}/zed/LICENSE-GPL"
+install -Dpm 0644 LICENSE-APACHE \
+    "%{buildroot}%{_licensedir}/zed/LICENSE-APACHE"
 install -Dpm 0644 \
     "%{buildroot}%{_libdir}/zed/licenses.md" \
     "%{buildroot}%{_licensedir}/zed/licenses.md"
@@ -128,7 +132,8 @@ rm -f "%{buildroot}%{_libdir}/zed/licenses.md"
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %files
-%license LICENSE-GPL LICENSE-APACHE
+%license %{_licensedir}/zed/LICENSE-GPL
+%license %{_licensedir}/zed/LICENSE-APACHE
 %license %{_licensedir}/zed/licenses.md
 %{_bindir}/zed
 %{_libdir}/zed/
