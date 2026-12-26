@@ -4,7 +4,7 @@ VERSION="${1:?Usage: build-srpm.sh VERSION RELEASE}"
 RELEASE="${2:?Usage: build-srpm.sh VERSION RELEASE}"
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
 [[ "${RELEASE}" =~ ^[0-9]+$ ]]
-dnf -y install rpm-build curl jq tar gzip git patch coreutils findutils
+dnf -y install rpm-build curl jq tar gzip git patch python3 coreutils findutils
 FEDORA_VERSION="$(rpm -E '%fedora')"
 [[ "${FEDORA_VERSION}" == "44" || "${FEDORA_VERSION}" == "45" ]] || {
   echo "Unsupported Fedora version: ${FEDORA_VERSION} (expected 44 or 45)" >&2

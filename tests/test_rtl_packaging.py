@@ -59,5 +59,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("integration/**",WORKFLOW)
         self.assertIn("fedora-version: [44, 45]",WORKFLOW)
         self.assertIn("tests/test_rtl_packaging.py",WORKFLOW)
+        self.assertIn('-e "VERSION=${VERSION}"',WORKFLOW)
+        self.assertIn('-e "RELEASE=${RELEASE}"',WORKFLOW)
 if __name__ == "__main__":
     unittest.main()

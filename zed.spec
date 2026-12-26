@@ -57,6 +57,7 @@ BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
 BuildRequires:  patchelf
 BuildRequires:  patch
+BuildRequires:  python3
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin

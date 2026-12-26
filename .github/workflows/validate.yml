@@ -41,7 +41,7 @@ jobs:
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
           FEDORA_VERSION="${{ matrix.fedora-version }}"
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e VERSION -e RELEASE -e FEDORA_VERSION -e GITHUB_TOKEN "fedora:${FEDORA_VERSION}" \
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e "VERSION=${VERSION}" -e "RELEASE=${RELEASE}" -e "FEDORA_VERSION=${FEDORA_VERSION}" -e "GITHUB_TOKEN=${GITHUB_TOKEN}" "fedora:${FEDORA_VERSION}" \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test "$(find dist -maxdepth 1 -type f -name '*.src.rpm' -size +0c | wc -l)" -eq 1
 
