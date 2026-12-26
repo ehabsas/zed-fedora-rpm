@@ -90,7 +90,7 @@ class RtlPackagingTests(unittest.TestCase):
     def test_gpui_patcher_targets_the_real_cargo_checkout(self):
         self.assertIn('package.get("name") != "gpui"', GPUI_PATCHER)
         self.assertIn("package.get(\"source\")", GPUI_PATCHER)
-        self.assertIn("manifest.parent.parent", GPUI_PATCHER)
+        self.assertIn("manifest.parent.parent.parent", GPUI_PATCHER)
         self.assertIn('patch --batch --forward -p0 -d "${GPUI_ROOT}"', GPUI_PATCHER)
         self.assertIn('printf \'Expected one Cargo checkout', GPUI_PATCHER)
 

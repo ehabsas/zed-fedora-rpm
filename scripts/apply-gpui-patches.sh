@@ -32,7 +32,7 @@ for package in metadata["packages"]:
         continue
 
     manifest = Path(package["manifest_path"]).resolve()
-    root = manifest.parent.parent
+    root = manifest.parent.parent.parent
     root_manifest = root / "Cargo.toml"
     if not root_manifest.is_file():
         raise SystemExit(f"GPUI workspace manifest is missing: {root_manifest}")
