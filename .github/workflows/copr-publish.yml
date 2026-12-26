@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: zed-copr-${{ inputs.version }}
+  group: zed-copr-publish
   cancel-in-progress: false
 
 jobs:
