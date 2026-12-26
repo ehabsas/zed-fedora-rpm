@@ -38,8 +38,13 @@ def github_json(url: str, token: str):
 
 
 def escape_rpm_changelog(value: str) -> str:
-    """Escape RPM macro introducers in untrusted changelog text."""
-    return re.sub(r"%(?!%)", "%%", value)
+    """Escape raw, untrusted text. Apply exactly once, after line wrapping."""
+    return value.replace("%", "%%")
+
+
+def normalize_history(value: str) -> str:
+    """Make every run of % even, without changing already escaped history."""
+    return re.sub(r"%+", lambda m: m[0] + "%" * (len(m[0]) % 2), value)
 
 
 def clean_notes(body: str):
@@ -60,7 +65,7 @@ def clean_notes(body: str):
         line = line.replace(chr(96), "")
         line = re.sub(r"\s+", " ", line).strip()
         if line:
-            result.append(escape_rpm_changelog(line))
+            result.append(line)
     return result
 
 
@@ -92,7 +97,7 @@ def historical_changelog_entries(old: str, target_version: str) -> str:
                 continue
             seen.add(nvr)
         kept.append(entry)
-    return "\n\n".join(escape_rpm_changelog(entry) for entry in kept)
+    return "\n\n".join(normalize_history(entry) for entry in kept)
 
 
 def main():
@@ -166,10 +171,10 @@ def main():
         notes = clean_notes(release.get("body", ""))
         lines.append(f"- Upstream {tag} ({date_label}):")
         if not notes:
-            notes = [escape_rpm_changelog((release.get("name") or tag).strip())]
+            notes = [(release.get("name") or tag).strip()]
         for note in notes:
             wrapped = textwrap.wrap(note, width=96, subsequent_indent="  ") or [note]
-            lines.extend(f"  - {part}" for part in wrapped)
+            lines.extend(f"  - {escape_rpm_changelog(part)}" for part in wrapped)
 
     spec = re.sub(
         r"(?m)^Version:.*$",
