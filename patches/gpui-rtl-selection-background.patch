@@ -175,6 +175,8 @@
 +}
  fn aligned_origin_x(
 
+--- crates/gpui/src/text_system/line_layout.rs
++++ crates/gpui/src/text_system/line_layout.rs
 @@ -248,47 +248,104 @@
  impl LineLayout {
 +    fn is_rtl(&self) -> bool {
