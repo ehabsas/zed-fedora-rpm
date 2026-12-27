@@ -41,9 +41,7 @@ PATCHES=(
   zed-editor-rtl-cursor.patch zed-editor-rtl-movement.patch
   zed-editor-rtl-navigation.patch markdown-preview-bidi-alignment.patch
   zed-cli-restore-window.patch zed-search-input-rtl.patch
-  zed-editor-rtl-selection.patch zed-kawkab-font-defaults.patch gpui-rtl-cursor.patch
-  gpui-rtl-direction.patch gpui-wgpu-rtl-glyph-order.patch
-  gpui-rtl-selection-background.patch gpui-rtl-selection-highlight.patch
+  zed-editor-rtl-selection.patch zed-kawkab-font-defaults.patch
 )
 for patch_file in "${PATCHES[@]}"; do
   install -m 0644 "/work/patches/${patch_file}" "${TOPDIR}/SOURCES/${patch_file}"
@@ -55,16 +53,12 @@ INTEGRATIONS=(
 for source_file in "${INTEGRATIONS[@]}"; do
   install -m 0644 "/work/packaging/${source_file}" "${TOPDIR}/SOURCES/${source_file}"
 done
-install -m 0755 /work/scripts/apply-gpui-patches.sh "${TOPDIR}/SOURCES/apply-gpui-patches.sh"
-GPUI_RTL_REV="72729192efec27c9f1072f5fba3c272dc38ee2fa"
+GPUI_RTL_REV="$(awk '$1 == "%global" && $2 == "gpui_rtl_rev" { print $3; exit }' /work/zed.spec)"
+[[ "${GPUI_RTL_REV}" =~ ^[0-9a-f]{40}$ ]]
 grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" /work/zed.spec
-curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
-  "https://github.com/zed-industries/gpui/archive/${GPUI_RTL_REV}.tar.gz" \
-  --output "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz"
-tar -tzf "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz" | grep -Fx "gpui-${GPUI_RTL_REV}/Cargo.toml" >/dev/null
 (
   cd "${TOPDIR}/SOURCES"
-  sha256sum v"${VERSION}".tar.gz gpui-"${GPUI_RTL_REV}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" apply-gpui-patches.sh > /work/dist/zed-source-"${VERSION}".sha256
+  sha256sum v"${VERSION}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" > /work/dist/zed-source-"${VERSION}".sha256
 )
 printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 printf "%s\n" "${GPUI_RTL_REV}" > "/work/dist/zed-gpui-${VERSION}.commit"
