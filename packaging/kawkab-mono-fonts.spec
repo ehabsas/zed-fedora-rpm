@@ -11,7 +11,6 @@ BuildRequires:  unzip
 %global fontfamily    Kawkab Mono
 %global fontlicense   OFL-1.1
 %global fontlicenses  OFL.txt
-%global fontdocs      README.md
 %global fontsummary   Arabic typeface designed for programming and code editing
 %global fonts         *.ttf
 %global fontdescription %{expand:
@@ -27,7 +26,6 @@ weights with paired Latin glyph design for code and text editing.
 mkdir -p extracted
 unzip -q %{SOURCE0} -d extracted
 install -pm0644 %{SOURCE1} OFL.txt
-find extracted -type f -name 'README.md' -exec cp -p '{}' . ';'
 find extracted -type f -iname '*.ttf' -exec cp -p '{}' . \;
 
 find . -maxdepth 1 -type f -iname '*.ttf' -print > fonts.list
