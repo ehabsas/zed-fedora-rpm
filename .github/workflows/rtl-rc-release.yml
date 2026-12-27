@@ -1,9 +1,6 @@
 name: Build and publish Zed Arabic RTL RC
 
 on:
-  push:
-    branches:
-      - feature/linux-arabic-rtl
   workflow_dispatch:
     inputs:
       rc:
