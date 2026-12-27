@@ -4,7 +4,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        23%{?dist}
+Release:        24%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -257,32 +257,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
-* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-14
-- Keep GPUI as Zed's pinned Cargo Git dependency instead of merging its crates into Zed's workspace.
-- Apply RTL patches to Cargo's fetched GPUI checkout without editing Cargo.toml or Cargo.lock.
-- Validate GPUI patches against the pinned upstream archive during SRPM preparation.
-
-* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-13
-- Apply the GPUI workspace dependency shim as a shell command before the Cargo manifest heredoc.
-- Keep shell commands out of the generated Cargo.toml file.
-
-* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-12
-- Provide GPUI bench_metrics inherited perf-event dependency in the patched Zed workspace.
-
-* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-11
-- Avoid SIGPIPE when validating the pinned GPUI source archive in the SRPM builder.
-- Add a regression test for complete archive listing before matching the GPUI manifest.
-
-* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-10
-- Use Cargo's native default build parallelism unless explicitly overridden by the build environment.
-- Add a Fedora 45 x86_64 binary RPM build job and publish its test artifacts from CI.
-
-* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
-- Apply Arabic RTL editor, GPUI rendering, cursor, selection, and navigation fixes.
-- Add optional Nautilus, Caja, Nemo, and Dolphin file-manager integrations.
-- Bundle pinned GPUI sources in the SRPM for offline patch application.
-
-* Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-8
+* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-24
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
 - Upstream v1.33.0 (2026-12-16):
