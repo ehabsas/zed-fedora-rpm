@@ -27,6 +27,7 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 - Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
 - Removes the redundant system-library RPATH from `zed-editor`; system library directories are already in the dynamic loader's default search path.
 - Disables upstream self-update polling. Updates are delivered through Fedora RPM/DNF.
+- Preserves normal session restoration when `zed` is launched without arguments. When an explicit project or file path is supplied, the CLI opens that target without also restoring unrelated windows from the previous session.
 - Uses Cargo's native parallelism (no forced `CARGO_BUILD_JOBS` limit).
 
 ### Arabic RTL patches and test status
@@ -105,10 +106,10 @@ The build installs the required Rust toolchain and WebAssembly targets through r
 - **Redundant RPATH:** the packaged editor's redundant system-library RPATH is removed during `%install`, avoiding Fedora RPM QA complaints.
 - **Unwanted self-updates:** upstream automatic update polling is disabled so DNF remains the package update mechanism.
 - **Package splitting:** file-manager integrations are separate optional subpackages, so users of one file manager do not need the others.
+- **CLI window restoration:** launching `zed` without arguments restores the previous session normally; launching `zed /path/to/project` or `zed /path/to/file` opens the requested target without bringing unrelated previous-session windows along. Opening multiple Zed windows has been tested and is working.
 
 ### Known limitations and remaining bugs
 
-- **Opening more than one Zed window is still a known unresolved issue.** The Arabic/RTL fixes have been tested successfully, but the multi-window problem remains and should not be considered fixed by the current COPR build. It needs a separate investigation and regression test.
 - The Arabic RTL changes have passed the maintainer's practical test on their Fedora machine. However, this is not a claim that every Fedora/Wayland desktop combination or every mixed-direction text scenario has been exhaustively tested. Broader GUI testing is still useful, especially for mixed Arabic/English paragraphs, cursor behavior, selection, and line wrapping.
 - The regular CI workflow validates workflow syntax, Python regression tests, shell syntax, SPEC parsing, license layout, and SRPM source preparation. It intentionally does **not** compile the full Zed binary on every push. Full Fedora/architecture builds are performed by the COPR release pipeline or the manually triggered RTL RC workflow.
 - RPMs published for the experimental RTL RC are unsigned; their SHA256 digests are checked. The stable COPR flow is separate.
