@@ -1,57 +1,73 @@
-Name:           kawkab-mono-fonts
 Version:        0.501
 Release:        1%{?dist}
-Summary:        Monospaced Arabic typeface for programming and text editing
-License:        OFL-1.1
 URL:            https://github.com/aiaf/kawkab-mono
 Source0:        https://github.com/aiaf/kawkab-mono/releases/download/v%{version}/kawkab-mono-%{version}.zip
 Source1:        https://raw.githubusercontent.com/aiaf/kawkab-mono/v%{version}/OFL.txt
 
 BuildArch:      noarch
+BuildRequires:  fonts-rpm-macros
 BuildRequires:  fontconfig
-BuildRequires:  fontpackages-devel
 BuildRequires:  unzip
-Requires:       fontpackages-filesystem
 
-%description
+%global fontfamily    Kawkab Mono
+%global fontlicense   OFL-1.1
+%global fontlicenses  OFL.txt
+%global fontsummary   Arabic typeface designed for programming and code editing
+%global fonts         *.ttf
+%global fontdescription %{expand:
 Kawkab Mono is a monospaced Arabic typeface designed for programming,
 code editing, and fixed-pitch text. It provides Light, Regular, and Bold
 weights with paired Latin glyph design for code and text editing.
+}
+
+%fontpkg
 
 %prep
 %setup -q -c -T
-unzip -q %{SOURCE0} -d .
+mkdir -p extracted
+unzip -q %{SOURCE0} -d extracted
 install -pm0644 %{SOURCE1} OFL.txt
+find extracted -type f -iname '*.ttf' -exec cp -p '{}' . \;
 
-find . -type f \( -iname '*.ttf' -o -iname '*.otf' -o -iname '*.ttc' \) -print > fonts.list
-test -s fonts.list || { echo "No supported Kawkab font files found" >&2; exit 1; }
+find . -maxdepth 1 -type f -iname '*.ttf' -print > fonts.list
+test "$(wc -l < fonts.list)" -eq 3 || {
+    echo "Expected the three upstream Kawkab Mono weights (Light, Regular, Bold)." >&2
+    cat fonts.list >&2
+    exit 1
+}
 : > font-families.list
 while IFS= read -r font; do
-    fc-scan --format '%{family[0]}\n' "$font" >> font-families.list
+    fc-scan --format '%{family[0]}|%{style[0]}\n' "$font" >> font-families.list
 done < fonts.list
-sort -u font-families.list -o font-families.list
-test "$(wc -l < font-families.list)" -eq 1 || {
-    echo "Expected one font family in Kawkab archive:" >&2
+test "$(cut -d '|' -f 1 font-families.list | sort -u | wc -l)" -eq 1 || {
+    echo "Kawkab archive contains more than one font family:" >&2
     cat font-families.list >&2
     exit 1
 }
-grep -Fxq "Kawkab Mono" font-families.list || {
-    echo "Unexpected font family metadata:" >&2
+grep -Fq 'Kawkab Mono|' font-families.list || {
+    echo "Unexpected Kawkab font family metadata:" >&2
     cat font-families.list >&2
     exit 1
 }
+for style in Light Regular Bold; do
+    grep -Fq "|$style" font-families.list || {
+        echo "Missing Kawkab Mono $style face." >&2
+        cat font-families.list >&2
+        exit 1
+    }
+done
 
 %build
+%fontbuild
 
 %install
-install -d -m0755 %{buildroot}%{_fontdir}
-find . -type f \( -iname '*.ttf' -o -iname '*.otf' -o -iname '*.ttc' \) \
-    -exec install -pm0644 '{}' %{buildroot}%{_fontdir}/ \;
+%fontinstall
 
-%_font_pkg *
+%check
+%fontcheck
 
-%license OFL.txt
+%fontfiles
 
 %changelog
-* Fri Jan 15 2016 Kawkab Mono upstream <abdullah.a@gmail.com> - 0.501-1
-- Package Kawkab Mono font family for Fedora.
+* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 0.501-1
+- Package Kawkab Mono as a standalone Fedora font family.

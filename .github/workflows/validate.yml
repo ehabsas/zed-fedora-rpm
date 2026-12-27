@@ -44,7 +44,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" -w /src "fedora:${FEDORA_VERSION}" bash -Eeuo pipefail -c '
-            dnf -y install rpm-build fontpackages-devel fontconfig
+            dnf -y install rpm-build fonts-rpm-macros fontconfig
             rpmspec --parse /src/zed.spec >/dev/null
             rpmspec --parse /src/packaging/kawkab-mono-fonts.spec >/dev/null
             bash /src/tests/test_rpm_license_layout.sh

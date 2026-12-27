@@ -7,9 +7,11 @@ grep -Fq '"buffer_font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.
 grep -Fq '"ui_font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.patch
 grep -Fq '"font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.patch
 grep -Fq 'BuildArch:      noarch' packaging/kawkab-mono-fonts.spec
-grep -Fq '%_font_pkg *' packaging/kawkab-mono-fonts.spec
+grep -Fq '%fontpkg' packaging/kawkab-mono-fonts.spec
+grep -Fq '%fontfiles' packaging/kawkab-mono-fonts.spec
+grep -Fq 'fonts-rpm-macros' packaging/kawkab-mono-fonts.spec
 grep -Fq '%license OFL.txt' packaging/kawkab-mono-fonts.spec
-grep -Fq 'fontpackages-filesystem' packaging/kawkab-mono-fonts.spec
+grep -Fq 'rpmbuild -ba' scripts/build-font-srpm.sh
 grep -Fq 'kawkab-mono-fonts-0.501-1.fc44.src.rpm' .github/workflows/release.yml
 grep -Fq 'Submit Kawkab Mono font SRPM first' .github/workflows/copr-publish.yml
 grep -Fq 'Submit Zed SRPM after Kawkab Mono succeeds' .github/workflows/copr-publish.yml

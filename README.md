@@ -69,7 +69,7 @@ The dependency graph below describes the **RPM package-level dependencies** decl
 | RPM package | Depends on | Purpose |
 |---|---|---|
 | `zed` | `kawkab-mono-fonts`; automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI, with Kawkab Mono installed as its required default font. |
-| `kawkab-mono-fonts` | `fontpackages-filesystem` | Independent noarch package containing all Kawkab Mono font weights and the OFL license. |
+| `kawkab-mono-fonts` | `fonts-filesystem` | Independent noarch package containing all Kawkab Mono font weights and the OFL license. |
 | `zed-nautilus` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nautilus-python` | Nautilus extension. |
 | `zed-caja` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `python3-caja` | Caja extension. |
 | `zed-nemo` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nemo-python` | Nemo actions. |

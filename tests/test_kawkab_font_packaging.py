@@ -6,9 +6,11 @@ class KawkabFontPackagingTests(unittest.TestCase):
     def test_font_package_is_noarch_and_uses_fedora_font_macros(self):
         spec = Path("packaging/kawkab-mono-fonts.spec").read_text()
         self.assertIn("BuildArch:      noarch", spec)
-        self.assertIn("%_font_pkg *", spec)
+        self.assertIn("%fontpkg", spec)
+        self.assertIn("%fontfiles", spec)
+        self.assertIn("fonts-rpm-macros", spec)
         self.assertIn("%license OFL.txt", spec)
-        self.assertIn("Requires:       fontpackages-filesystem", spec)
+        self.assertIn("BuildArch:      noarch", spec)
 
     def test_zed_requires_font_and_overrides_only_upstream_defaults(self):
         spec = Path("zed.spec").read_text()
