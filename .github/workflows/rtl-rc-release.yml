@@ -1,4 +1,4 @@
-name: Build and publish Zed Arabic RTL RC
+name: Build Zed Arabic RTL RC (Fedora 45)
 
 run-name: Zed Arabic RTL RC ${{ inputs.rc || github.run_number }} (Fedora 45)
 
