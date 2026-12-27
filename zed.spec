@@ -1,10 +1,13 @@
 %global debug_package %{nil}
 
+# Keep bundled Zed libraries private; do not advertise them as system-wide providers.
+%global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
+
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
 
 Name:           zed
 Version:        1.33.0
-Release:        24%{?dist}
+Release:        25%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -257,6 +260,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-25
+- Do not expose bundled private libraries as system-wide RPM Provides.
+
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-24
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
