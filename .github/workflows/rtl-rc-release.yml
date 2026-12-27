@@ -132,21 +132,41 @@ jobs:
           test -s "${SRPM}"
           dnf -y builddep "${SRPM}"
           rpmbuild --rebuild "${SRPM}"
-          mapfile -t RPMS < <(find "${RPM_TOPDIR}/RPMS" -type f -name 'zed-*.rpm' -size +0c)
-          if [[ "${#RPMS[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one binary Zed RPM; found ${#RPMS[@]} under ${RPM_TOPDIR}/RPMS"
+          mapfile -t RPMS < <(find "${RPM_TOPDIR}/RPMS" -type f -name 'zed-*.rpm' -size +0c | sort)
+          EXPECTED_NAMES=(zed zed-nautilus zed-caja zed-nemo zed-dolphin)
+          if [[ "${#RPMS[@]}" -ne "${#EXPECTED_NAMES[@]}" ]]; then
+            echo "::error::Expected ${#EXPECTED_NAMES[@]} Zed RPM packages; found ${#RPMS[@]} under ${RPM_TOPDIR}/RPMS"
             find "${RPM_TOPDIR}/RPMS" -type f -print || true
             exit 1
           fi
-          RPM="${RPMS[0]}"
-          # RC packages are intentionally unsigned; verify package digests only.
-          rpm -K --nosignature "${RPM}"
-          rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}" | tee "${OUT}/BUILDINFO"
-          read -r NAME VERSION RELEASE RPM_ARCH < "${OUT}/BUILDINFO"
-          [[ "${NAME}" == "zed" && "${VERSION}" == "$(rpm -qp --qf '%{VERSION}' "${SRPM}")" ]]
-          [[ "${RPM_ARCH}" == "${ARCH}" ]]
-          [[ "${RELEASE}" == *".fc${FEDORA}" ]]
-          install -m 0644 "${RPM}" "${OUT}/"
+          : > "${OUT}/BUILDINFO"
+          declare -A FOUND_NAMES=()
+          for RPM in "${RPMS[@]}"; do
+            rpm -K --nosignature "${RPM}"
+            read -r NAME RPM_VERSION RPM_RELEASE RPM_ARCH < <(
+              rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}"
+            )
+            [[ "${RPM_VERSION}" == "$(rpm -qp --qf '%{VERSION}' "${SRPM}")" ]]
+            [[ "${RPM_ARCH}" == "${ARCH}" ]]
+            [[ "${RPM_RELEASE}" == *".fc${FEDORA}" ]]
+            case " ${EXPECTED_NAMES[*]} " in
+              *" ${NAME} "*) ;;
+              *) echo "::error::Unexpected binary package name: ${NAME}"; exit 1 ;;
+            esac
+            [[ -z "${FOUND_NAMES[${NAME}]:-}" ]] || {
+              echo "::error::Duplicate binary package name: ${NAME}"
+              exit 1
+            }
+            FOUND_NAMES["${NAME}"]=1
+            install -m 0644 "${RPM}" "${OUT}/"
+            printf '%s %s %s %s\n' "${NAME}" "${RPM_VERSION}" "${RPM_RELEASE}" "${RPM_ARCH}" >> "${OUT}/BUILDINFO"
+          done
+          for NAME in "${EXPECTED_NAMES[@]}"; do
+            [[ -n "${FOUND_NAMES[${NAME}]:-}" ]] || {
+              echo "::error::Missing expected binary package: ${NAME}"
+              exit 1
+            }
+          done
           printf 'Fedora: %s\nArchitecture: %s\n' "${FEDORA}" "${ARCH}" >> "${OUT}/BUILDINFO"
           sha256sum "${OUT}"/zed-*.rpm > "${OUT}/SHA256SUMS"
 

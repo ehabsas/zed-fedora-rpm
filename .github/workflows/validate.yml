@@ -56,3 +56,27 @@ jobs:
           grep -q '^Name:[[:space:]]*zed$' zed.spec
           grep -q '^ExclusiveArch:[[:space:]]*x86_64 aarch64$' zed.spec
           grep -Eq '^Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+$' zed.spec
+  srpm-preparation:
+    name: Validate SRPM preparation (no binary compile)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Build SRPM and verify patched source preparation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" -w /work -e GITHUB_TOKEN \
+            fedora:44 \
+            bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
+          test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          test -s "dist/zed-source-${VERSION}.sha256"
+          test -s "dist/zed-source-${VERSION}.commit"
+          (cd "${GITHUB_WORKSPACE}/rpmbuild/SOURCES" && sha256sum --check "${GITHUB_WORKSPACE}/dist/zed-source-${VERSION}.sha256")

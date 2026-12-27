@@ -83,11 +83,8 @@ jobs:
           # The latest published packaging release is the idempotency baseline.
           # Never rebuild the same upstream version just because a mutable release
           # body marker is missing, and never downgrade to an older published tag.
-          LAST_TAG="$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 \
-            --json tagName,isDraft,isPrerelease \
-            --jq '[.[] | select(.isDraft == false and .isPrerelease == false) \
-              | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] \
-              | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')"
+          LAST_TAG="$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName,isDraft,isPrerelease \
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')"
 
           if [[ -n "${LAST_TAG}" ]]; then
             LAST_VERSION="${LAST_TAG#v}"
@@ -101,16 +98,18 @@ jobs:
             fi
           fi
 
-          CURRENT="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
-          if [[ ! "${CURRENT}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Could not parse current zed.spec Version."
-            exit 1
-          fi
-          if [[ "$(printf '%s\n%s\n' "${CURRENT}" "${VERSION}" | sort -V | tail -n1)" != "${VERSION}" ]]; then
-            echo "::error::Refusing to package older Zed ${VERSION}; current SPEC is ${CURRENT}."
-            exit 1
-          fi
+          if [[ "${SHOULD_BUILD}" == "true" ]]; then
+            CURRENT="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+            if [[ ! "${CURRENT}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Could not parse current zed.spec Version."
+              exit 1
+            fi
+            if [[ "$(printf '%s\n%s\n' "${CURRENT}" "${VERSION}" | sort -V | tail -n1)" != "${VERSION}" ]]; then
+              echo "::error::Refusing to package older Zed ${VERSION}; current SPEC is ${CURRENT}."
+              exit 1
+            fi
 
+          fi
           {
             echo "version=${VERSION}"
             echo "tag=${TAG}"
@@ -143,7 +142,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           LAST_TAG="$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName,isDraft,isPrerelease \
-            --jq '[.[] | select(.isDraft == false and .isPrerelease == false) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | first // empty')"
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')"
           if [[ -n "${LAST_TAG}" ]]; then
             BASE_VERSION="${LAST_TAG#v}"
           else

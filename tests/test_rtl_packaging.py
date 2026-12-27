@@ -8,6 +8,8 @@ SPEC = (ROOT / "zed.spec").read_text()
 BUILDER = (ROOT / "scripts/build-srpm.sh").read_text()
 GPUI_PATCHER = (ROOT / "scripts/apply-gpui-patches.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/validate.yml").read_text()
+RELEASE_WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text()
+RTL_RC_WORKFLOW = (ROOT / ".github/workflows/rtl-rc-release.yml").read_text()
 
 PATCHES = [
     "zed-editor-rtl-cursor.patch",
@@ -85,7 +87,11 @@ class RtlPackagingTests(unittest.TestCase):
             'install -m 0755 /work/scripts/apply-gpui-patches.sh',
             BUILDER,
         )
-        self.assertIn("apply-gpui-patches.sh > /work/dist/zed-sources-", BUILDER)
+        self.assertIn("apply-gpui-patches.sh > /work/dist/zed-source-", BUILDER)
+        self.assertNotIn("zed-sources-", BUILDER)
+        self.assertIn("rpmbuild -bp", BUILDER)
+        self.assertIn("rpmbuild -bs", BUILDER)
+        self.assertNotIn("rpmbuild --rebuild", BUILDER)
 
     def test_gpui_patcher_targets_the_real_cargo_checkout(self):
         self.assertIn('package.get("name") != "gpui"', GPUI_PATCHER)
@@ -122,6 +128,28 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertNotIn("rpmbuild", WORKFLOW)
         self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
 
+    def test_release_resolution_is_idempotent_without_force(self):
+        self.assertIn('FORCE: ${{ inputs.force }}', RELEASE_WORKFLOW)
+        self.assertIn('"${VERSION}" == "${LAST_VERSION}" && "${FORCE}" == "true"', RELEASE_WORKFLOW)
+        self.assertIn("SHOULD_BUILD=false", RELEASE_WORKFLOW)
+        self.assertIn('sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty', RELEASE_WORKFLOW)
+        self.assertIn('if [[ "${SHOULD_BUILD}" == "true" ]]; then', RELEASE_WORKFLOW)
+        self.assertIn("needs.resolve.outputs.should_build == 'true'", RELEASE_WORKFLOW)
+
+    def test_rtl_rc_validates_all_five_binary_packages(self):
+        for package in ("zed", "zed-nautilus", "zed-caja", "zed-nemo", "zed-dolphin"):
+            self.assertIn(package, RTL_RC_WORKFLOW)
+        self.assertIn("EXPECTED_NAMES=(zed zed-nautilus zed-caja zed-nemo zed-dolphin)", RTL_RC_WORKFLOW)
+        self.assertIn('"${#EXPECTED_NAMES[@]}"', RTL_RC_WORKFLOW)
+        self.assertIn('FOUND_NAMES["${NAME}"]=1', RTL_RC_WORKFLOW)
+        self.assertIn('install -m 0644 "${RPM}" "${OUT}/"', RTL_RC_WORKFLOW)
+
+    def test_validation_runs_srpm_preparation_without_binary_compile(self):
+        self.assertIn("Validate SRPM preparation (no binary compile)", WORKFLOW)
+        self.assertIn("scripts/build-srpm.sh", WORKFLOW)
+        self.assertIn('zed-source-${VERSION}.sha256', WORKFLOW)
+        self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
+        self.assertNotIn("script/bundle-linux", WORKFLOW)
 
 if __name__ == "__main__":
     unittest.main()

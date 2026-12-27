@@ -64,7 +64,7 @@ curl --proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
 tar -tzf "${TOPDIR}/SOURCES/gpui-${GPUI_RTL_REV}.tar.gz" | grep -Fx "gpui-${GPUI_RTL_REV}/Cargo.toml" >/dev/null
 (
   cd "${TOPDIR}/SOURCES"
-  sha256sum v"${VERSION}".tar.gz gpui-"${GPUI_RTL_REV}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" apply-gpui-patches.sh > /work/dist/zed-sources-"${VERSION}".sha256
+  sha256sum v"${VERSION}".tar.gz gpui-"${GPUI_RTL_REV}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" apply-gpui-patches.sh > /work/dist/zed-source-"${VERSION}".sha256
 )
 printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 printf "%s\n" "${GPUI_RTL_REV}" > "/work/dist/zed-gpui-${VERSION}.commit"
