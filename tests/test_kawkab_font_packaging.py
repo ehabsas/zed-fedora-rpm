@@ -5,10 +5,11 @@ import unittest
 class KawkabFontPackagingTests(unittest.TestCase):
     def test_font_package_is_noarch_and_uses_fedora_font_macros(self):
         spec = Path("packaging/kawkab-mono-fonts.spec").read_text()
-        self.assertIn("BuildArch:      noarch", spec)
         self.assertIn("%fontpkg", spec)
         self.assertIn("%fontfiles", spec)
         self.assertIn("fonts-rpm-macros", spec)
+        build = Path("scripts/build-font-srpm.sh").read_text()
+        self.assertIn("grep -Fxq noarch", build)
         self.assertIn("%global fontlicenses  OFL.txt", spec)
         self.assertIn("BuildArch:      noarch", spec)
 

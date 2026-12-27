@@ -6,7 +6,6 @@ grep -Fq 'patch --batch --forward -p0 < %{PATCH12}' zed.spec
 grep -Fq '"buffer_font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.patch
 grep -Fq '"ui_font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.patch
 grep -Fq '"font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.patch
-grep -Fq 'BuildArch:      noarch' packaging/kawkab-mono-fonts.spec
 grep -Fq '%fontpkg' packaging/kawkab-mono-fonts.spec
 grep -Fq '%fontfiles' packaging/kawkab-mono-fonts.spec
 grep -Fq 'fonts-rpm-macros' packaging/kawkab-mono-fonts.spec
