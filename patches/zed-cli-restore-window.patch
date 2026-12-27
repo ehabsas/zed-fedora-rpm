@@ -1,5 +1,20 @@
 --- crates/zed/src/main.rs
 +++ crates/zed/src/main.rs
+@@ -1000,6 +1000,12 @@ pub(crate) fn open_startup_request(
+         let Some(requested) = cx.update(|cx| request.requested_paths(cx)) else {
+             request.open(app_state, cx);
+             return;
+         };
++
++        // Explicit CLI paths should open on their own, without restoring the
++        // previous session's windows alongside the requested project.
++        if !requested.paths.is_empty() {
++            request.open(app_state, cx);
++            return;
++        }
+ 
+         let mut requested = cx
+
 @@ -1159,7 +1159,6 @@ impl RequestedPaths {
              wsl,
              open_behavior,
