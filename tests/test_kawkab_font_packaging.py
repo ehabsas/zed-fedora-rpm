@@ -9,7 +9,7 @@ class KawkabFontPackagingTests(unittest.TestCase):
         self.assertIn("%fontpkg", spec)
         self.assertIn("%fontfiles", spec)
         self.assertIn("fonts-rpm-macros", spec)
-        self.assertIn("%license OFL.txt", spec)
+        self.assertIn("%global fontlicenses  OFL.txt", spec)
         self.assertIn("BuildArch:      noarch", spec)
 
     def test_zed_requires_font_and_overrides_only_upstream_defaults(self):
