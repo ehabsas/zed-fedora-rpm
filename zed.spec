@@ -7,7 +7,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        28%{?dist}
+Release:        29%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -33,6 +33,7 @@ Patch8:         gpui-rtl-direction.patch
 Patch9:         gpui-wgpu-rtl-glyph-order.patch
 Patch10:         gpui-rtl-selection-background.patch
 Patch11:         gpui-rtl-selection-highlight.patch
+Patch12:         zed-kawkab-font-defaults.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -72,6 +73,8 @@ BuildRequires:  sqlite-devel
 BuildRequires:  tar
 BuildRequires:  vulkan-loader-devel
 BuildRequires:  wayland-devel
+
+Recommends:     kawkab-mono-fonts
 
 %description
 Zed is a high-performance, multiplayer code editor designed for speed and
@@ -121,6 +124,7 @@ patch --batch --forward -p1 < %{PATCH3}
 patch --batch --forward -p0 < %{PATCH4}
 patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
+patch --batch --forward -p0 < %{PATCH12}
 
 # Validate GPUI patches against the exact upstream Git revision without
 # adding GPUI to Zed's Cargo workspace or rewriting Cargo.toml/Cargo.lock.
@@ -260,6 +264,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-29
+- Recommend the separately packaged Kawkab Mono font family.
+- Set Kawkab Mono as the default editor, UI, and terminal font.
+
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-28
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.

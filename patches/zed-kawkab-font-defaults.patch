@@ -1,0 +1,11 @@
+--- assets/settings/default.json
++++ assets/settings/default.json
+@@ -38,1 +38,1 @@
+-  "buffer_font_family": ".ZedMono",
++  "buffer_font_family": "Kawkab Mono",
+@@ -66,1 +66,1 @@
+-  "ui_font_family": ".ZedSans",
++  "ui_font_family": "Kawkab Mono",
+@@ -2271,1 +2271,1 @@
+-    // "font_family": ".ZedMono",
++    "font_family": "Kawkab Mono",

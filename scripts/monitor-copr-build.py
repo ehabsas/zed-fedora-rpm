@@ -31,19 +31,24 @@ def field(record, *names):
 
 
 def main() -> int:
-    if len(sys.argv) != 2 or not sys.argv[1].isdigit():
-        print("Usage: monitor-copr-build.py BUILD_ID", file=sys.stderr)
+    if len(sys.argv) not in (2, 3) or not sys.argv[1].isdigit():
+        print("Usage: monitor-copr-build.py BUILD_ID [CHROOT1,CHROOT2,...]", file=sys.stderr)
         return 2
-
     build_id = int(sys.argv[1])
+    expected_chroots = EXPECTED_CHROOTS
+    if len(sys.argv) == 3:
+        expected_chroots = set(filter(None, sys.argv[2].split(",")))
+        if not expected_chroots or not expected_chroots.issubset(EXPECTED_CHROOTS):
+            print("Invalid COPR chroot list.", file=sys.stderr)
+            return 2
     client = Client.create_from_config_file()
     deadline = time.monotonic() + TIMEOUT_SECONDS
     latest = {}
 
-    print(f"Monitoring COPR build {build_id} for all four Fedora chroots.", flush=True)
+    print(f"Monitoring COPR build {build_id} for the requested Fedora chroots.", flush=True)
     while time.monotonic() < deadline:
         latest = {}
-        for name in EXPECTED_CHROOTS:
+        for name in expected_chroots:
             try:
                 latest[name] = dict(client.build_chroot_proxy.get(build_id, name))
             except CoprNoResultException:
@@ -55,13 +60,13 @@ def main() -> int:
                 print(f"::warning::{name}: temporary COPR error: {error}", flush=True)
                 continue
 
-        missing = EXPECTED_CHROOTS - latest.keys()
+        missing = expected_chroots - latest.keys()
         states = {
             name: str(field(latest[name], "status", "state") or "").lower()
-            for name in EXPECTED_CHROOTS
+            for name in expected_chroots
             if name in latest
         }
-        for name in sorted(EXPECTED_CHROOTS):
+        for name in sorted(expected_chroots):
             state = states.get(name, "not reported")
             print(f"{name}: {state}", flush=True)
 
@@ -71,13 +76,13 @@ def main() -> int:
         time.sleep(POLL_INTERVAL_SECONDS)
     else:
         print(f"::error::Timed out waiting for COPR build {build_id}.", file=sys.stderr)
-        for name in sorted(EXPECTED_CHROOTS):
+        for name in sorted(expected_chroots):
             record = latest.get(name, {})
             print(f"{name}: {json.dumps(record, sort_keys=True)}", file=sys.stderr)
         return 1
 
     failed = False
-    for name in sorted(EXPECTED_CHROOTS):
+    for name in sorted(expected_chroots):
         record = latest[name]
         state = str(field(record, "status", "state") or "").lower()
         print(f"\n{name}: {state}")
@@ -97,7 +102,7 @@ def main() -> int:
         print("::error::At least one Fedora chroot did not build successfully.")
         return 1
 
-    print("All four Fedora 44/45 x86_64/aarch64 COPR builds succeeded.")
+    print("All requested COPR chroots succeeded.")
     return 0
 
 

@@ -41,7 +41,7 @@ PATCHES=(
   zed-editor-rtl-cursor.patch zed-editor-rtl-movement.patch
   zed-editor-rtl-navigation.patch markdown-preview-bidi-alignment.patch
   zed-cli-restore-window.patch zed-search-input-rtl.patch
-  zed-editor-rtl-selection.patch gpui-rtl-cursor.patch
+  zed-editor-rtl-selection.patch zed-kawkab-font-defaults.patch gpui-rtl-cursor.patch
   gpui-rtl-direction.patch gpui-wgpu-rtl-glyph-order.patch
   gpui-rtl-selection-background.patch gpui-rtl-selection-highlight.patch
 )

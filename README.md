@@ -23,6 +23,8 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 
 - Builds the official upstream source release into a native RPM; it does not repackage an upstream prebuilt Linux binary.
 - Ships the Zed editor, its CLI (`zed`), desktop entry, application icons, and license files.
+- Recommends the separately packaged `kawkab-mono-fonts` RPM as a weak dependency; DNF installs it automatically when available and weak dependencies are enabled, but Zed remains installable without it. The release pipeline publishes the font before the first Zed COPR build and records that success so later Zed releases do not resubmit the same font SRPM.
+- Uses Kawkab Mono by default for editor buffers, the complete UI, and the integrated terminal. Agent and Markdown surfaces inherit the UI/editor defaults. Explicit user settings continue to override these defaults.
 - Keeps Zed's bundled private libraries under `%{_libdir}/zed/lib`; they are not advertised as system-wide RPM capabilities.
 - Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
 - Removes the redundant system-library RPATH from `zed-editor`; system library directories are already in the dynamic loader's default search path.
@@ -52,25 +54,22 @@ The integrations are split into independent RPM subpackages:
 The dependency graph below describes the **RPM package-level dependencies** declared by this SPEC. Fedora may install additional transitive dependencies of the named integration packages.
 
 ```text
-                         zed
-                          |
-          +---------------+---------------+----------------+
-          |               |               |                |
-    zed-nautilus      zed-caja         zed-nemo        zed-dolphin
-          |               |               |                |
-          +-- nautilus-   +-- python3-    +-- nemo-        +-- dolphin
-              python          caja           python
+zed-nautilus --\
+zed-caja -------+--> zed - - -> kawkab-mono-fonts (recommended)
+zed-nemo -------+
+zed-dolphin ----/
 ```
 
 | RPM package | Depends on | Purpose |
 |---|---|---|
-| `zed` | Automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI. It has no extra file-manager integration dependency declared in the SPEC. |
+| `zed` | Recommends `kawkab-mono-fonts` as a weak dependency; also has automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI; Kawkab Mono is the preferred default font when installed. Zed can still be installed without it. |
+| `kawkab-mono-fonts` | `fonts-filesystem` | Independent noarch package containing all Kawkab Mono font weights and the OFL license. |
 | `zed-nautilus` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nautilus-python` | Nautilus extension. |
 | `zed-caja` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `python3-caja` | Caja extension. |
 | `zed-nemo` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nemo-python` | Nemo actions. |
 | `zed-dolphin` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `dolphin` | Dolphin service menu. |
 
-**Dependency direction:** each integration package depends on the matching build of `zed`, not the other way around. Installing `zed` alone does not require Nautilus, Caja, Nemo, or Dolphin. Installing an integration also asks DNF to install its corresponding file-manager Python/plugin package; that package in turn brings in its own Fedora dependencies.
+**Dependency direction:** each integration package depends on the matching build of `zed`, not the other way around. Installing `zed` alone does not require Nautilus, Caja, Nemo, or Dolphin. Kawkab Mono is recommended rather than required: DNF normally installs the font when available, unless weak dependencies are disabled (for example, with `--setopt=install_weak_deps=False`). Installing an integration also asks DNF to install its corresponding file-manager Python/plugin package; that package in turn brings in its own Fedora dependencies.
 
 ### Runtime shared-library dependencies
 
@@ -118,7 +117,7 @@ The build installs the required Rust toolchain and WebAssembly targets through r
 
 ### Stable release
 
-The scheduled release workflow checks upstream once per day; it can also be started manually with an optional version and a `force` input.
+The scheduled release workflow checks upstream once per day; it can also be started manually with an optional version and a `force` input. It also builds the independent Kawkab Mono noarch SRPM from its versioned upstream archive and includes it in the same GitHub Release.
 
 1. Resolve and validate a published stable upstream Zed release.
 2. Compare it with the latest published packaging release. Already-published versions are skipped unless `force` is explicitly enabled; older versions are not packaged as downgrades.
