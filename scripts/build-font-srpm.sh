@@ -30,6 +30,7 @@ mapfile -t BINARY_RPMS < <(find "${TOPDIR}/RPMS" -type f -name "kawkab-mono-font
   exit 1
 }
 BINARY_RPM="${BINARY_RPMS[0]}"
+rpm -qp --qf '%{ARCH}' "${BINARY_RPM}" | grep -Fxq noarch
 rpm -qp --requires "${BINARY_RPM}" > "${TOPDIR}/binary-requires.txt"
 grep -Eq '^(fonts-filesystem|fontpackages-filesystem)( |$)' "${TOPDIR}/binary-requires.txt" || {
   echo "Font RPM is missing its Fedora font filesystem dependency." >&2
