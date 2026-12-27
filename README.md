@@ -23,7 +23,7 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 
 - Builds the official upstream source release into a native RPM; it does not repackage an upstream prebuilt Linux binary.
 - Ships the Zed editor, its CLI (`zed`), desktop entry, application icons, and license files.
-- Requires the separately packaged `kawkab-mono-fonts` RPM; the release pipeline builds and publishes the font before Zed so the dependency is available in COPR.
+- Requires the separately packaged `kawkab-mono-fonts` RPM; the release pipeline publishes it before the first Zed COPR build and records that success so later Zed releases do not resubmit the same font SRPM.
 - Uses Kawkab Mono by default for editor buffers, the complete UI, and the integrated terminal. Agent and Markdown surfaces inherit the UI/editor defaults. Explicit user settings continue to override these defaults.
 - Keeps Zed's bundled private libraries under `%{_libdir}/zed/lib`; they are not advertised as system-wide RPM capabilities.
 - Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
@@ -54,16 +54,10 @@ The integrations are split into independent RPM subpackages:
 The dependency graph below describes the **RPM package-level dependencies** declared by this SPEC. Fedora may install additional transitive dependencies of the named integration packages.
 
 ```text
-                         zed
-                          |
-                    kawkab-mono-fonts
-                          |
-          +---------------+---------------+----------------+
-          |               |               |                |
-    zed-nautilus      zed-caja         zed-nemo        zed-dolphin
-          |               |               |                |
-          +-- nautilus-   +-- python3-    +-- nemo-        +-- dolphin
-              python          caja           python
+zed-nautilus --\
+zed-caja -------+--> zed ----> kawkab-mono-fonts
+zed-nemo -------+
+zed-dolphin ----/
 ```
 
 | RPM package | Depends on | Purpose |
