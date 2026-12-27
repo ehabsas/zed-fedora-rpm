@@ -88,16 +88,18 @@ jobs:
 
           if [[ -n "${LAST_TAG}" ]]; then
             LAST_VERSION="${LAST_TAG#v}"
-            if [[ "$(printf '%s\\n%s\\n' "${VERSION}" "${LAST_VERSION}" | sort -V | tail -n1)" == "${LAST_VERSION}" ]]; then
-              if [[ "${VERSION}" == "${LAST_VERSION}" && "${FORCE}" == "true" ]]; then
+            if [[ "${VERSION}" == "${LAST_VERSION}" ]]; then
+              if [[ "${FORCE}" == "true" ]]; then
                 echo "::notice::Explicit force requested for already-published ${TAG}; rebuilding."
               else
                 SHOULD_BUILD=false
-                echo "Upstream ${TAG} is not newer than the latest published packaging release ${LAST_TAG}; skipping."
+                echo "Upstream ${TAG} is already published as ${LAST_TAG}; skipping."
               fi
+            elif [[ "$(printf '%s\n%s\n' "${VERSION}" "${LAST_VERSION}" | sort -V | tail -n1)" == "${LAST_VERSION}" ]]; then
+              SHOULD_BUILD=false
+              echo "Upstream ${TAG} is older than the latest published packaging release ${LAST_TAG}; skipping."
             fi
           fi
-
           if [[ "${SHOULD_BUILD}" == "true" ]]; then
             CURRENT="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
             if [[ ! "${CURRENT}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
