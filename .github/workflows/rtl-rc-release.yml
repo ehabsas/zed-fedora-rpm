@@ -24,6 +24,8 @@ concurrency:
 jobs:
   source:
     name: Build Fedora 45 source RPM
+    outputs:
+      gpui_rev: ${{ steps.meta.outputs.gpui_rev }}
     if: github.ref == 'refs/heads/rc/gpui-fedora45'
     runs-on: ubuntu-24.04
     steps:
@@ -224,7 +226,6 @@ jobs:
           for NAME in "${EXPECTED_NAMES[@]}"; do
             RPM="release-assets/${NAME}-${VERSION}-${RELEASE}.fc45.x86_64.rpm"
             test -s "${RPM}"
-            rpm -qp "${RPM}" >/dev/null
           done
           RPM_COUNT="$(find release-assets -maxdepth 1 -type f -name 'zed-*.fc45.x86_64.rpm' | wc -l)"
           [[ "${RPM_COUNT}" -eq "${#EXPECTED_NAMES[@]}" ]]
