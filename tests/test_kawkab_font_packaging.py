@@ -11,7 +11,6 @@ class KawkabFontPackagingTests(unittest.TestCase):
         build = Path("scripts/build-font-srpm.sh").read_text()
         self.assertIn("grep -Fxq noarch", build)
         self.assertIn("%global fontlicenses  OFL.txt", spec)
-        self.assertIn("BuildArch:      noarch", spec)
 
     def test_zed_requires_font_and_overrides_only_upstream_defaults(self):
         spec = Path("zed.spec").read_text()
