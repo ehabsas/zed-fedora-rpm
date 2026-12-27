@@ -255,11 +255,13 @@ jobs:
           for f in "zed-${VERSION}-${RELEASE}.fc44.src.rpm" "zed-source-${VERSION}.sha256" "zed-source-${VERSION}.commit" "kawkab-mono-fonts-0.501-1.fc44.src.rpm" "kawkab-mono-0.501.sha256" zed.spec "changelog-${VERSION}.txt"; do test -s "$f"; done
           grep -Eq "^[0-9a-f]{64}  v${VERSION}[.]tar[.]gz$" "zed-source-${VERSION}.sha256"
           grep -Eq "^[0-9a-f]{40}$" "zed-source-${VERSION}.commit"
-          printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}" > BUILDINFO
-          printf 'Upstream commit: %s\n' "$(cat "zed-source-${VERSION}.commit")" >> BUILDINFO
-          printf 'Source SHA256: %s\n' "$(awk -v f="v${VERSION}.tar.gz" '$2 == f { print $1 }' "zed-source-${VERSION}.sha256")" >> BUILDINFO
-          printf 'Required font: Kawkab Mono 0.501 (kawkab-mono-fonts-0.501-1.fc44.src.rpm)\n' >> BUILDINFO
-          cat kawkab-mono-0.501.sha256 >> BUILDINFO
+          {
+            printf 'Zed %s; one SRPM for Fedora 44/45 x86_64/aarch64\n' "${VERSION}"
+            printf 'Upstream commit: %s\n' "$(cat "zed-source-${VERSION}.commit")"
+            printf 'Source SHA256: %s\n' "$(awk -v f="v${VERSION}.tar.gz" '$2 == f { print $1 }' "zed-source-${VERSION}.sha256")"
+            printf 'Required font: Kawkab Mono 0.501 (kawkab-mono-fonts-0.501-1.fc44.src.rpm)\n'
+            cat kawkab-mono-0.501.sha256
+          } > BUILDINFO
           CHECKSUMS_TMP="$(mktemp)"
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > "${CHECKSUMS_TMP}"
           mv "${CHECKSUMS_TMP}" SHA256SUMS
