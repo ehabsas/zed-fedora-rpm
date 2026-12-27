@@ -3,7 +3,8 @@
 # Keep bundled Zed libraries private; do not advertise them as system-wide providers.
 %global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
 
-%global gpui_rtl_rev f2ebd1923f684d9627e88eb4498698f872a7d4a5
+# Resolved from ehabsas/gpui rtl/natural-text-direction at the start of each RC build.
+%global gpui_rtl_rev 0000000000000000000000000000000000000000
 
 Name:           zed
 Version:        1.33.0
@@ -254,7 +255,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %changelog
 * Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-32
-- Build Fedora 45 Arabic RTL RC against the pinned GPUI fork revision.
+- Build Fedora 45 Arabic RTL RC against the latest GPUI RTL branch HEAD.
 - Keep RC RPM artifacts separate from the COPR-published package release.
 
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-31
