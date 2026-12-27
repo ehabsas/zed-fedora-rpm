@@ -1,13 +1,35 @@
 %global debug_package %{nil}
 
+%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
+
 Name:           zed
 Version:        1.33.0
-Release:        9%{?dist}
+Release:        14%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
+
+Source1:        zed-nautilus.py
+Source2:        zed-caja.py
+Source3:        zed-dolphin.desktop
+Source4:        zed-nemo-selected.nemo_action
+Source5:        zed-nemo-background.nemo_action
+Source6:        gpui-%{gpui_rtl_rev}.tar.gz
+Source7:        apply-gpui-patches.sh
+Patch0:         zed-editor-rtl-cursor.patch
+Patch1:         zed-editor-rtl-movement.patch
+Patch2:         zed-editor-rtl-navigation.patch
+Patch3:         markdown-preview-bidi-alignment.patch
+Patch4:         zed-cli-restore-window.patch
+Patch5:         zed-search-input-rtl.patch
+Patch6:         zed-editor-rtl-selection.patch
+Patch7:         gpui-rtl-cursor.patch
+Patch8:         gpui-rtl-direction.patch
+Patch9:         gpui-wgpu-rtl-glyph-order.patch
+Patch10:         gpui-rtl-selection-background.patch
+Patch11:         gpui-rtl-selection-highlight.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -35,6 +57,8 @@ BuildRequires:  make
 BuildRequires:  musl-gcc
 BuildRequires:  openssl-devel
 BuildRequires:  patchelf
+BuildRequires:  patch
+BuildRequires:  python3
 BuildRequires:  perl-File-Compare
 BuildRequires:  perl-File-Copy
 BuildRequires:  perl-FindBin
@@ -51,11 +75,65 @@ Zed is a high-performance, multiplayer code editor designed for speed and
 collaboration. This package provides the native Linux editor and command-line
 interface, integrated with Fedora's RPM and desktop environments.
 
-%prep
-%autosetup -n zed-%{version}
+%package -n zed-nautilus
+Summary:        Open files and folders in Zed from Nautilus
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       nautilus-python
 
-# The upstream Linux bundler records the source revision with git. GitHub's
-# release archive has no .git directory, so create a deterministic local one.
+%description -n zed-nautilus
+Adds an optional Open in Zed action to the Nautilus file manager.
+
+%package -n zed-caja
+Summary:        Open files and folders in Zed from Caja
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       python3-caja
+
+%description -n zed-caja
+Adds an optional Open in Zed action to the Caja file manager.
+
+%package -n zed-nemo
+Summary:        Open files and folders in Zed from Nemo
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       nemo-python
+
+%description -n zed-nemo
+Adds optional selected-file and current-folder actions to the Nemo file manager.
+
+%package -n zed-dolphin
+Summary:        Open files and folders in Zed from Dolphin
+Requires:       zed%{?_isa} = %{version}-%{release}
+Requires:       dolphin
+
+%description -n zed-dolphin
+Adds an optional Open in Zed service menu to the Dolphin file manager.
+
+%prep
+%autosetup -N -n zed-%{version}
+
+# Apply Zed patches in dependency order.
+patch --batch --forward -p0 < %{PATCH0}
+patch --batch --forward -p0 < %{PATCH1}
+patch --batch --forward -p0 < %{PATCH2}
+patch --batch --forward -p1 < %{PATCH3}
+patch --batch --forward -p0 < %{PATCH4}
+patch --batch --forward -p0 < %{PATCH5}
+patch --batch --forward -p0 < %{PATCH6}
+
+# Validate GPUI patches against the exact upstream Git revision without
+# adding GPUI to Zed's Cargo workspace or rewriting Cargo.toml/Cargo.lock.
+GPUI_VALIDATION_DIR="../gpui-validation"
+rm -rf "${GPUI_VALIDATION_DIR}"
+install -d "${GPUI_VALIDATION_DIR}"
+tar -xzf %{SOURCE6} -C "${GPUI_VALIDATION_DIR}" --strip-components=1
+(
+    cd "${GPUI_VALIDATION_DIR}"
+    patch --batch --forward -p0 < %{PATCH7}
+    patch --batch --forward -p0 < %{PATCH8}
+    patch --batch --forward -p0 < %{PATCH9}
+    patch --batch --forward -p0 < %{PATCH10}
+    patch --batch --forward -p0 < %{PATCH11}
+)
+rm -rf "${GPUI_VALIDATION_DIR}"
 git init
 git add -A
 GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' \
@@ -67,6 +145,7 @@ git -c user.name='Fedora RPM Build' \
 %build
 export PATH="${HOME}/.cargo/bin:${PATH}"
 export ZED_UPDATE_EXPLANATION="Zed is managed by RPM. Update it with DNF."
+# Leave CARGO_BUILD_JOBS unset so Cargo uses its native host parallelism.
 export CC=/usr/bin/clang
 export LLD=/usr/bin/ld.lld
 
@@ -76,6 +155,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 rustup toolchain install 1.100.0 --profile minimal \
     --component rustfmt --component clippy --component rust-analyzer --component rust-src \
     --target wasm32-wasip2 --target wasm32-unknown-unknown
+
+# Keep Zed's upstream Git dependency and lockfile intact. Cargo fetches GPUI
+# at the revision pinned by Zed; apply our patches to that Git checkout only.
+%{SOURCE7} "%{gpui_rtl_rev}" "%{_sourcedir}"
 
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
@@ -129,6 +212,19 @@ install -Dpm 0644 \
     "%{buildroot}%{_licensedir}/zed/licenses.md"
 rm -f "%{buildroot}%{_libdir}/zed/licenses.md"
 
+
+# Optional file-manager integrations are split into separate subpackages.
+install -Dpm 0644 %{SOURCE1} \
+    "%{buildroot}%{_datadir}/nautilus-python/extensions/zed.py"
+install -Dpm 0644 %{SOURCE2} \
+    "%{buildroot}%{_datadir}/caja-python/extensions/zed.py"
+install -Dpm 0644 %{SOURCE3} \
+    "%{buildroot}%{_datadir}/kio/servicemenus/zed.desktop"
+install -Dpm 0644 %{SOURCE4} \
+    "%{buildroot}%{_datadir}/nemo/actions/zed-selected.nemo_action"
+install -Dpm 0644 %{SOURCE5} \
+    "%{buildroot}%{_datadir}/nemo/actions/zed-background.nemo_action"
+
 rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %files
@@ -142,8 +238,51 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/icons/hicolor/512x512/apps/zed.png
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
+
+%files -n zed-nautilus
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/nautilus-python/extensions/zed.py
+
+%files -n zed-caja
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/caja-python/extensions/zed.py
+
+%files -n zed-nemo
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/nemo/actions/zed-selected.nemo_action
+%{_datadir}/nemo/actions/zed-background.nemo_action
+
+%files -n zed-dolphin
+%license %{_licensedir}/zed/LICENSE-GPL
+%{_datadir}/kio/servicemenus/zed.desktop
+
 %changelog
-* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-14
+- Keep GPUI as Zed's pinned Cargo Git dependency instead of merging its crates into Zed's workspace.
+- Apply RTL patches to Cargo's fetched GPUI checkout without editing Cargo.toml or Cargo.lock.
+- Validate GPUI patches against the pinned upstream archive during SRPM preparation.
+
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-13
+- Apply the GPUI workspace dependency shim as a shell command before the Cargo manifest heredoc.
+- Keep shell commands out of the generated Cargo.toml file.
+
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-12
+- Provide GPUI bench_metrics inherited perf-event dependency in the patched Zed workspace.
+
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-11
+- Avoid SIGPIPE when validating the pinned GPUI source archive in the SRPM builder.
+- Add a regression test for complete archive listing before matching the GPUI manifest.
+
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-10
+- Use Cargo's native default build parallelism unless explicitly overridden by the build environment.
+- Add a Fedora 45 x86_64 binary RPM build job and publish its test artifacts from CI.
+
+* Sat Dec 26 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-9
+- Apply Arabic RTL editor, GPUI rendering, cursor, selection, and navigation fixes.
+- Add optional Nautilus, Caja, Nemo, and Dolphin file-manager integrations.
+- Bundle pinned GPUI sources in the SRPM for offline patch application.
+
+* Tue Dec 22 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-8
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
 - Upstream v1.33.0 (2026-12-16):

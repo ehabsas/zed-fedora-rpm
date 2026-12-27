@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;inode/directory;
+X-KDE-Protocol=file
+Actions=openInZed;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openInZed]
+Name=Open in Zed
+Icon=zed
+Exec=/usr/bin/zed %F

@@ -79,12 +79,25 @@ jobs:
           fi
 
           SHOULD_BUILD=true
-          if RELEASE_BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body 2>/dev/null)"; then
-            if [[ "${FORCE}" != "true" ]] && grep -Fq '<!-- copr-builds-succeeded -->' <<< "${RELEASE_BODY}"; then
-              SHOULD_BUILD=false
-              echo "GitHub Release ${TAG} has a successful all-chroots COPR marker; skipping."
-            else
-              echo "::notice::GitHub Release ${TAG} exists without a COPR completion marker; recovering the incomplete release."
+
+          # The latest published packaging release is the idempotency baseline.
+          # Never rebuild the same upstream version just because a mutable release
+          # body marker is missing, and never downgrade to an older published tag.
+          LAST_TAG="$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 \
+            --json tagName,isDraft,isPrerelease \
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false) \
+              | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] \
+              | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')"
+
+          if [[ -n "${LAST_TAG}" ]]; then
+            LAST_VERSION="${LAST_TAG#v}"
+            if [[ "$(printf '%s\\n%s\\n' "${VERSION}" "${LAST_VERSION}" | sort -V | tail -n1)" == "${LAST_VERSION}" ]]; then
+              if [[ "${VERSION}" == "${LAST_VERSION}" && "${FORCE}" == "true" ]]; then
+                echo "::notice::Explicit force requested for already-published ${TAG}; rebuilding."
+              else
+                SHOULD_BUILD=false
+                echo "Upstream ${TAG} is not newer than the latest published packaging release ${LAST_TAG}; skipping."
+              fi
             fi
           fi
 
