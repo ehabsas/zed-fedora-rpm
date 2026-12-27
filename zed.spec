@@ -7,7 +7,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        29%{?dist}
+Release:        30%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -264,11 +264,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
-* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-29
-- Recommend the separately packaged Kawkab Mono font family.
-- Set Kawkab Mono as the default editor, UI, and terminal font.
-
-* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-28
+* Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-30
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
 - Upstream v1.33.0 (2026-12-16):
