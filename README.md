@@ -23,7 +23,7 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 
 - Builds the official upstream source release into a native RPM; it does not repackage an upstream prebuilt Linux binary.
 - Ships the Zed editor, its CLI (`zed`), desktop entry, application icons, and license files.
-- Recommends the separately packaged `kawkab-mono-fonts` RPM as a weak dependency; DNF installs it automatically when available and weak dependencies are enabled, but Zed remains installable without it. The release pipeline publishes the font before the first Zed COPR build and records that success so later Zed releases do not resubmit the same font SRPM.
+- Recommends the separately packaged `kawkab-mono-fonts` RPM as a weak dependency; DNF installs it automatically when available and weak dependencies are enabled, but Zed remains installable without it. Although the font RPM is architecture-independent (`noarch`), COPR maintains separate repositories for each chroot. The release pipeline therefore submits and monitors the font SRPM in all four Fedora 44/45 `x86_64`/`aarch64` chroots before proceeding to the Zed build.
 - Uses Kawkab Mono by default for editor buffers, the complete UI, and the integrated terminal. Agent and Markdown surfaces inherit the UI/editor defaults. Explicit user settings continue to override these defaults.
 - Keeps Zed's bundled private libraries under `%{_libdir}/zed/lib`; they are not advertised as system-wide RPM capabilities.
 - Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
@@ -125,12 +125,13 @@ The scheduled release workflow checks upstream once per day; it can also be star
 4. Build one architecture-independent SRPM.
 5. Publish the SRPM and packaging/source metadata as a GitHub Release.
 6. Commit the generated SPEC update to `main`.
-7. Submit that same SRPM to COPR for Fedora 44/45 on `x86_64` and `aarch64`.
-8. Monitor all four COPR chroots until each reaches a terminal state. The release is marked successful only after all four builds pass.
+7. Submit the Kawkab Mono noarch SRPM to all four COPR chroots: `fedora-44-x86_64`, `fedora-45-x86_64`, `fedora-44-aarch64`, and `fedora-45-aarch64`.
+8. Monitor all four font chroots until each reaches a terminal state. The font stage is successful only when all four builds pass; only then is the Zed SRPM submitted to the same four chroots.
+9. Monitor all four Zed chroots until each reaches a terminal state. The stable release is marked successful only after both the font and Zed builds pass in all four chroots.
 
 GitHub Releases for stable versions contain source/build artifacts and metadata (the SPEC, SRPM, upstream source checksum/commit information, changelog, BUILDINFO, and SHA256SUMS), **not binary RPMs**. Installable stable binary RPMs are published by COPR.
 
-If a COPR submission or chroot fails, inspect the per-chroot result and log links in the workflow output before retrying **Actions → Submit Zed SRPM to COPR** with the same version and the RPM Release number from the SRPM filename. Do not assume a failed submission means no COPR build was created.
+If a COPR submission or chroot fails, inspect the per-chroot result and log links in the workflow output and reconcile the actual COPR build state before taking further action. A failed or interrupted workflow does not prove that COPR did not accept the submission. Do **not** blindly rerun the workflow or resubmit the same SRPM: if a build was submitted, stop and resolve its state first. Any genuinely new attempt must use a newly generated SRPM with an incremented RPM `Release`; never reuse the previously submitted SRPM.
 
 ### Experimental Arabic RTL release candidate
 
@@ -139,7 +140,8 @@ The `Build and publish Zed Arabic RTL RC` workflow is manually triggered from `m
 ## Repository configuration
 
 - Configure the `COPR_CONFIG` GitHub Actions secret with the complete `copr-cli` configuration.
-- Enable these COPR chroots: `fedora-44-x86_64`, `fedora-45-x86_64`, `fedora-44-aarch64`, and `fedora-45-aarch64`.
+- Enable all four COPR chroots for both packages, including the architecture-independent `kawkab-mono-fonts` package: `fedora-44-x86_64`, `fedora-45-x86_64`, `fedora-44-aarch64`, and `fedora-45-aarch64`.
+- The Kawkab Mono success marker is valid only when it records successful builds in all four chroots. Legacy or incomplete markers are not treated as proof of a complete publish; the workflow fails closed rather than silently skipping or resubmitting an already-submitted SRPM.
 - The source build requires network access in the COPR buildroot; the COPR submission enables it explicitly.
 - RPM signing is not configured for the experimental RTL RC.
 
