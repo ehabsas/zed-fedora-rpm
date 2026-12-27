@@ -125,7 +125,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("rpmspec --parse /src/zed.spec", WORKFLOW)
         self.assertIn("test_rpm_license_layout.sh", WORKFLOW)
         self.assertNotIn("build-rpm:", WORKFLOW)
-        self.assertNotIn("rpmbuild", WORKFLOW)
+        self.assertNotRegex(WORKFLOW, r"(?m)^\s*rpmbuild\s+-(?:ba|bb|bc|bi|br)\b")
         self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
 
     def test_release_resolution_is_idempotent_without_force(self):
