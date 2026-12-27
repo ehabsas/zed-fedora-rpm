@@ -124,7 +124,7 @@ patch --batch --forward -p1 < %{PATCH3}
 patch --batch --forward -p0 < %{PATCH4}
 patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
-patch --batch --forward -p1 < %{PATCH12}
+patch --batch --forward -p0 < %{PATCH12}
 
 # Validate GPUI patches against the exact upstream Git revision without
 # adding GPUI to Zed's Cargo workspace or rewriting Cargo.toml/Cargo.lock.

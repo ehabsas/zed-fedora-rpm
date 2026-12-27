@@ -23,7 +23,7 @@ class KawkabFontPackagingTests(unittest.TestCase):
     def test_build_and_publish_font_before_zed(self):
         workflow = Path(".github/workflows/copr-publish.yml").read_text()
         self.assertLess(workflow.index("Submit Kawkab Mono font SRPM first"),
-                        workflow.index("Submit Zed SRPM after the font is available"))
+                        workflow.index("Submit Zed SRPM after Kawkab Mono succeeds"))
         self.assertIn("kawkab-font-copr-builds-succeeded", workflow)
         self.assertIn("zed-copr-builds-succeeded", workflow)
 
