@@ -111,14 +111,16 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn('"/work/dist/$' + "{NVR}.src.rpm" + '"', BUILDER)
         self.assertNotIn(".fc44.src.rpm", BUILDER)
 
-    def test_ci_covers_integration_and_fedora_44_45(self):
+    def test_push_ci_is_validation_only_for_fedora_44_45(self):
         self.assertIn("integration/**", WORKFLOW)
         self.assertIn("fedora-version: [44, 45]", WORKFLOW)
         self.assertIn("tests/test_rtl_packaging.py", WORKFLOW)
         self.assertIn("scripts/apply-gpui-patches.sh", WORKFLOW)
-        self.assertIn("build-rpm:", WORKFLOW)
-        self.assertIn("rpmbuild --rebuild", WORKFLOW)
-        self.assertIn("zed-1.33.0-14-fedora-45-x86_64-rpms", WORKFLOW)
+        self.assertIn("rpmspec --parse /src/zed.spec", WORKFLOW)
+        self.assertIn("test_rpm_license_layout.sh", WORKFLOW)
+        self.assertNotIn("build-rpm:", WORKFLOW)
+        self.assertNotIn("rpmbuild", WORKFLOW)
+        self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
 
 
 if __name__ == "__main__":
