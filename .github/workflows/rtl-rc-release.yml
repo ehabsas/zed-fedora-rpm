@@ -19,10 +19,10 @@ concurrency:
 jobs:
   source:
     name: Build and validate source RPM
-    if: github.ref == 'refs/heads/feature/linux-arabic-rtl'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out the selected feature branch
+      - name: Check out the selected main branch
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "${GITHUB_REF_NAME}" == "feature/linux-arabic-rtl" ]]
+          [[ "${GITHUB_REF_NAME}" == "main" ]]
           [[ "${RC}" =~ ^[1-9][0-9]*$ ]]
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
@@ -250,7 +250,7 @@ jobs:
           NOTES="$(cat <<'EOF'
           ## Experimental Arabic RTL build
 
-          This pre-release was built from the `feature/linux-arabic-rtl` branch. It is intended for manual installation and testing only.
+          This pre-release was built from the `main` branch. It is intended for manual installation and testing only.
 
           ### Included packages
           - Fedora 44 and Fedora 45

@@ -41,7 +41,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("Leave CARGO_BUILD_JOBS unset", SPEC)
 
     def test_release_and_pinned_gpui_revision(self):
-        self.assertRegex(SPEC, r"(?m)^Release:\s+14%\{\?dist\}$")
+        self.assertRegex(SPEC, r"(?m)^Release:\s+23%\{\?dist\}$")
         self.assertIn(
             "%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",
             SPEC,
@@ -130,7 +130,8 @@ class RtlPackagingTests(unittest.TestCase):
 
     def test_release_resolution_is_idempotent_without_force(self):
         self.assertIn('FORCE: ${{ inputs.force }}', RELEASE_WORKFLOW)
-        self.assertIn('"${VERSION}" == "${LAST_VERSION}" && "${FORCE}" == "true"', RELEASE_WORKFLOW)
+        self.assertIn('if [[ "${VERSION}" == "${LAST_VERSION}" ]]; then', RELEASE_WORKFLOW)
+        self.assertIn('if [[ "${FORCE}" == "true" ]]; then', RELEASE_WORKFLOW)
         self.assertIn("SHOULD_BUILD=false", RELEASE_WORKFLOW)
         self.assertIn('sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty', RELEASE_WORKFLOW)
         self.assertIn('if [[ "${SHOULD_BUILD}" == "true" ]]; then', RELEASE_WORKFLOW)

@@ -4,7 +4,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        14%{?dist}
+Release:        23%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
