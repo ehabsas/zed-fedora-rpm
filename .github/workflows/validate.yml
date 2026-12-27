@@ -28,12 +28,13 @@ jobs:
 
       - name: Validate Python scripts and regression tests
         run: |
-          python3 -m py_compile scripts/generate-rpm-changelog.py scripts/monitor-copr-build.py tests/test_changelog.py tests/test_generate_rpm_changelog.py tests/test_rtl_packaging.py
+          python3 -m py_compile scripts/generate-rpm-changelog.py scripts/monitor-copr-build.py tests/test_kawkab_font_packaging.py tests/test_changelog.py tests/test_generate_rpm_changelog.py tests/test_rtl_packaging.py
           python3 -m unittest discover -s tests -v
 
       - name: Validate shell script syntax
         run: |
           bash -n scripts/build-srpm.sh
+          bash -n scripts/build-font-srpm.sh
           bash -n scripts/apply-gpui-patches.sh
 
       - name: Parse SPEC and validate RPM license layout (no package build)
@@ -43,9 +44,11 @@ jobs:
         run: |
           set -Eeuo pipefail
           docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" -w /src "fedora:${FEDORA_VERSION}" bash -Eeuo pipefail -c '
-            dnf -y install rpm-build
+            dnf -y install rpm-build fontpackages-devel fontconfig
             rpmspec --parse /src/zed.spec >/dev/null
+            rpmspec --parse /src/packaging/kawkab-mono-fonts.spec >/dev/null
             bash /src/tests/test_rpm_license_layout.sh
+            bash /src/tests/test_kawkab_font_packaging.sh
           '
 
       - name: Validate SPEC structure
@@ -79,4 +82,7 @@ jobs:
           test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
           test -s "dist/zed-source-${VERSION}.sha256"
           test -s "dist/zed-source-${VERSION}.commit"
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work fedora:44 bash /work/scripts/build-font-srpm.sh
+          test -s "dist/kawkab-mono-fonts-0.501-1.fc44.src.rpm"
+          test -s "dist/kawkab-mono-0.501.sha256"
           (cd "${GITHUB_WORKSPACE}/rpmbuild/SOURCES" && sha256sum --check "${GITHUB_WORKSPACE}/dist/zed-source-${VERSION}.sha256")

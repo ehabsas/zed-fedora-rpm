@@ -23,6 +23,8 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 
 - Builds the official upstream source release into a native RPM; it does not repackage an upstream prebuilt Linux binary.
 - Ships the Zed editor, its CLI (`zed`), desktop entry, application icons, and license files.
+- Requires the separately packaged `kawkab-mono-fonts` RPM; the release pipeline builds and publishes the font before Zed so the dependency is available in COPR.
+- Uses Kawkab Mono by default for editor buffers, the complete UI, and the integrated terminal. Agent and Markdown surfaces inherit the UI/editor defaults. Explicit user settings continue to override these defaults.
 - Keeps Zed's bundled private libraries under `%{_libdir}/zed/lib`; they are not advertised as system-wide RPM capabilities.
 - Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
 - Removes the redundant system-library RPATH from `zed-editor`; system library directories are already in the dynamic loader's default search path.
@@ -54,6 +56,8 @@ The dependency graph below describes the **RPM package-level dependencies** decl
 ```text
                          zed
                           |
+                    kawkab-mono-fonts
+                          |
           +---------------+---------------+----------------+
           |               |               |                |
     zed-nautilus      zed-caja         zed-nemo        zed-dolphin
@@ -64,7 +68,8 @@ The dependency graph below describes the **RPM package-level dependencies** decl
 
 | RPM package | Depends on | Purpose |
 |---|---|---|
-| `zed` | Automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI. It has no extra file-manager integration dependency declared in the SPEC. |
+| `zed` | `kawkab-mono-fonts`; automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI, with Kawkab Mono installed as its required default font. |
+| `kawkab-mono-fonts` | `fontpackages-filesystem` | Independent noarch package containing all Kawkab Mono font weights and the OFL license. |
 | `zed-nautilus` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nautilus-python` | Nautilus extension. |
 | `zed-caja` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `python3-caja` | Caja extension. |
 | `zed-nemo` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nemo-python` | Nemo actions. |
@@ -118,7 +123,7 @@ The build installs the required Rust toolchain and WebAssembly targets through r
 
 ### Stable release
 
-The scheduled release workflow checks upstream once per day; it can also be started manually with an optional version and a `force` input.
+The scheduled release workflow checks upstream once per day; it can also be started manually with an optional version and a `force` input. It also builds the independent Kawkab Mono noarch SRPM from its versioned upstream archive and includes it in the same GitHub Release.
 
 1. Resolve and validate a published stable upstream Zed release.
 2. Compare it with the latest published packaging release. Already-published versions are skipped unless `force` is explicitly enabled; older versions are not packaged as downgrades.

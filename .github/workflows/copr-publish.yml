@@ -38,25 +38,46 @@ jobs:
           MARKER='<!-- copr-builds-succeeded -->'
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
           if grep -Fq "${MARKER}" <<< "${BODY}"; then
-            echo "All COPR chroots are already marked successful; refusing duplicate submission."
+            echo "All COPR builds are already marked successful; refusing duplicate submission."
             echo "skip=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "skip=false" >> "${GITHUB_OUTPUT}"
+            exit 0
           fi
+          for component in kawkab-font zed; do
+            success="<!-- ${component}-copr-builds-succeeded -->"
+            submitted="<!-- ${component}-copr-build-submitted:"
+            output_name="${component//-/_}_skip"
+            if grep -Fq "${success}" <<< "${BODY}"; then
+              echo "${output_name}=true" >> "${GITHUB_OUTPUT}"
+            elif grep -Fq "${submitted}" <<< "${BODY}"; then
+              echo "::error::A ${component} COPR build was already submitted but not confirmed successful. Do not resubmit its SRPM; reconcile COPR state and create a new SRPM/release if a retry is required."
+              exit 1
+            else
+              echo "${output_name}=false" >> "${GITHUB_OUTPUT}"
+            fi
+          done
+          echo "skip=false" >> "${GITHUB_OUTPUT}"
 
-      - name: Download the one SRPM
+      - name: Download the required SRPMs
         if: steps.guard.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           RELEASE: ${{ inputs.release }}
+          FONT_SKIP: ${{ steps.guard.outputs.kawkab_font_skip }}
+          ZED_SKIP: ${{ steps.guard.outputs.zed_skip }}
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
-          mkdir srpms
-          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "zed-${VERSION}-${RELEASE}.fc44.src.rpm" --dir srpms
-          test -s "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          mkdir -p srpms
+          if [[ "${FONT_SKIP}" != "true" ]]; then
+            gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "kawkab-mono-fonts-0.501-1.fc44.src.rpm" --dir srpms
+            test -s srpms/kawkab-mono-fonts-0.501-1.fc44.src.rpm
+          fi
+          if [[ "${ZED_SKIP}" != "true" ]]; then
+            gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "zed-${VERSION}-${RELEASE}.fc44.src.rpm" --dir srpms
+            test -s "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm"
+          fi
 
       - name: Install COPR CLI and Python API client
         if: steps.guard.outputs.skip != 'true'
@@ -76,28 +97,214 @@ jobs:
           printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
 
-      - name: Submit SRPM to all four chroots
+      - name: Submit Kawkab Mono font SRPM first
+        if: steps.guard.outputs.skip != 'true' && steps.guard.outputs.kawkab_font_skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 ehabsas/zed srpms/kawkab-mono-fonts-0.501-1.fc44.src.rpm 2>&1)" || { printf '%s\n' "${BUILD_OUTPUT}"; exit 1; }
+          printf '%s\n' "${BUILD_OUTPUT}"
+          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
+          [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || { echo "::error::Could not extract Kawkab COPR build ID."; exit 1; }
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
         if: steps.guard.outputs.skip != 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "<!-- kawkab-font-copr-builds-succeeded -->" <<< "${BODY}" ||
+             ! grep -Fq "<!-- zed-copr-builds-succeeded -->" <<< "${BODY}"; then
+            echo "::error::Both Kawkab Mono and Zed COPR success markers are required."
+            exit 1
+          fi
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+\n\n<!-- kawkab-font-copr-build-submitted:${BUILD_ID} -->'
+          python3 scripts/monitor-copr-build.py "${BUILD_ID}" "fedora-44-x86_64,fedora-45-x86_64"
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n<!-- kawkab-font-copr-builds-succeeded -->'
+
+      - name: Submit Zed SRPM after the font is available
+        if: steps.guard.outputs.skip != 'true' && steps.guard.outputs.zed_skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           RELEASE: ${{ inputs.release }}
         shell: bash
         run: |
           set -Eeuo pipefail
           VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
-          BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm" 2>&1)" || {
-            printf '%s\n' "${BUILD_OUTPUT}"
-            exit 1
-          }
+          BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm" 2>&1)" || { printf '%s\n' "${BUILD_OUTPUT}"; exit 1; }
           printf '%s\n' "${BUILD_OUTPUT}"
           BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
-          [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || {
-            echo "::error::Could not extract the COPR build ID from submission output."
-            exit 1
-          }
-          echo "COPR build: https://copr.fedorainfracloud.org/coprs/ehabsas/zed/build/${BUILD_ID}/"
+          [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || { echo "::error::Could not extract the Zed COPR build ID."; exit 1; }
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n<!-- zed-copr-build-submitted:${BUILD_ID} -->'
           python3 scripts/monitor-copr-build.py "${BUILD_ID}"
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n<!-- zed-copr-builds-succeeded -->'
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n'"${MARKER}"
+          fi
+\n\n<!-- kawkab-font-copr-build-submitted:${BUILD_ID} -->'
+          python3 scripts/monitor-copr-build.py "${BUILD_ID}" "fedora-44-x86_64,fedora-45-x86_64"
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n<!-- kawkab-font-copr-builds-succeeded -->'
+
+      - name: Submit Zed SRPM after the font is available
+        if: steps.guard.outputs.skip != 'true' && steps.guard.outputs.zed_skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          RELEASE: ${{ inputs.release }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+          BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm" 2>&1)" || { printf '%s\n' "${BUILD_OUTPUT}"; exit 1; }
+          printf '%s\n' "${BUILD_OUTPUT}"
+          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
+          [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || { echo "::error::Could not extract the Zed COPR build ID."; exit 1; }
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n<!-- zed-copr-build-submitted:${BUILD_ID} -->'
+          python3 scripts/monitor-copr-build.py "${BUILD_ID}"
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+
+      - name: Mark release only after all four chroots succeed
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+          MARKER='<!-- copr-builds-succeeded -->'
+          BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          if ! grep -Fq "${MARKER}" <<< "${BODY}"; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"$'\n\n'"${MARKER}"
+          fi
+\n\n<!-- zed-copr-builds-succeeded -->'
 
       - name: Mark release only after all four chroots succeed
         if: steps.guard.outputs.skip != 'true'
