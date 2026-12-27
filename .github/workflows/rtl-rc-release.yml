@@ -46,7 +46,8 @@ jobs:
           [[ "${RC}" =~ ^[1-9][0-9]*$ ]]
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
-          GPUI_REV="$(awk '$1 == "%global" && $2 == "gpui_rtl_rev" { print $3; exit }' zed.spec)"
+          GPUI_BRANCH="rtl/natural-text-direction"
+          GPUI_REV="$(git ls-remote https://github.com/ehabsas/gpui.git "refs/heads/${GPUI_BRANCH}" | awk 'NR == 1 { print $1; exit }')"
           [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
           [[ "${GPUI_REV}" =~ ^[0-9a-f]{40}$ ]]
@@ -68,7 +69,7 @@ jobs:
           set -Eeuo pipefail
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" -w /work \
-            -e VERSION -e RELEASE -e GITHUB_TOKEN \
+            -e VERSION -e RELEASE -e GITHUB_TOKEN -e GPUI_RTL_REV="${GPUI_REV}" \
             fedora:45 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
