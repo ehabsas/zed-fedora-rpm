@@ -12,10 +12,11 @@ class KawkabFontPackagingTests(unittest.TestCase):
         self.assertIn("grep -Fxq noarch", build)
         self.assertIn("%global fontlicenses  OFL.txt", spec)
 
-    def test_zed_requires_font_and_overrides_only_upstream_defaults(self):
+    def test_zed_recommends_font_and_overrides_only_upstream_defaults(self):
         spec = Path("zed.spec").read_text()
         patch = Path("patches/zed-kawkab-font-defaults.patch").read_text()
-        self.assertIn("Requires:       kawkab-mono-fonts", spec)
+        self.assertIn("Recommends:     kawkab-mono-fonts", spec)
+        self.assertNotIn("Requires:       kawkab-mono-fonts", spec)
         self.assertIn("%{PATCH12}", spec)
         self.assertIn('"buffer_font_family": "Kawkab Mono"', patch)
         self.assertIn('"ui_font_family": "Kawkab Mono"', patch)

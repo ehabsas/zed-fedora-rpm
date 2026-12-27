@@ -23,7 +23,7 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 
 - Builds the official upstream source release into a native RPM; it does not repackage an upstream prebuilt Linux binary.
 - Ships the Zed editor, its CLI (`zed`), desktop entry, application icons, and license files.
-- Requires the separately packaged `kawkab-mono-fonts` RPM; the release pipeline publishes it before the first Zed COPR build and records that success so later Zed releases do not resubmit the same font SRPM.
+- Recommends the separately packaged `kawkab-mono-fonts` RPM as a weak dependency; DNF installs it automatically when available and weak dependencies are enabled, but Zed remains installable without it. The release pipeline publishes the font before the first Zed COPR build and records that success so later Zed releases do not resubmit the same font SRPM.
 - Uses Kawkab Mono by default for editor buffers, the complete UI, and the integrated terminal. Agent and Markdown surfaces inherit the UI/editor defaults. Explicit user settings continue to override these defaults.
 - Keeps Zed's bundled private libraries under `%{_libdir}/zed/lib`; they are not advertised as system-wide RPM capabilities.
 - Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
@@ -55,21 +55,21 @@ The dependency graph below describes the **RPM package-level dependencies** decl
 
 ```text
 zed-nautilus --\
-zed-caja -------+--> zed ----> kawkab-mono-fonts
+zed-caja -------+--> zed - - -> kawkab-mono-fonts (recommended)
 zed-nemo -------+
 zed-dolphin ----/
 ```
 
 | RPM package | Depends on | Purpose |
 |---|---|---|
-| `zed` | `kawkab-mono-fonts`; automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI, with Kawkab Mono installed as its required default font. |
+| `zed` | Recommends `kawkab-mono-fonts` as a weak dependency; also has automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI; Kawkab Mono is the preferred default font when installed. Zed can still be installed without it. |
 | `kawkab-mono-fonts` | `fonts-filesystem` | Independent noarch package containing all Kawkab Mono font weights and the OFL license. |
 | `zed-nautilus` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nautilus-python` | Nautilus extension. |
 | `zed-caja` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `python3-caja` | Caja extension. |
 | `zed-nemo` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nemo-python` | Nemo actions. |
 | `zed-dolphin` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `dolphin` | Dolphin service menu. |
 
-**Dependency direction:** each integration package depends on the matching build of `zed`, not the other way around. Installing `zed` alone does not require Nautilus, Caja, Nemo, or Dolphin. Installing an integration also asks DNF to install its corresponding file-manager Python/plugin package; that package in turn brings in its own Fedora dependencies.
+**Dependency direction:** each integration package depends on the matching build of `zed`, not the other way around. Installing `zed` alone does not require Nautilus, Caja, Nemo, or Dolphin. Kawkab Mono is recommended rather than required: DNF normally installs the font when available, unless weak dependencies are disabled (for example, with `--setopt=install_weak_deps=False`). Installing an integration also asks DNF to install its corresponding file-manager Python/plugin package; that package in turn brings in its own Fedora dependencies.
 
 ### Runtime shared-library dependencies
 

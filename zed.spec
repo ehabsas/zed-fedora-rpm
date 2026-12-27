@@ -74,7 +74,7 @@ BuildRequires:  tar
 BuildRequires:  vulkan-loader-devel
 BuildRequires:  wayland-devel
 
-Requires:       kawkab-mono-fonts
+Recommends:     kawkab-mono-fonts
 
 %description
 Zed is a high-performance, multiplayer code editor designed for speed and
@@ -265,7 +265,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %changelog
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-29
-- Require the separately packaged Kawkab Mono font family.
+- Recommend the separately packaged Kawkab Mono font family.
 - Set Kawkab Mono as the default editor, UI, and terminal font.
 
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-28
