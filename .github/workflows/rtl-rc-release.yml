@@ -3,6 +3,9 @@ name: Build Zed Arabic RTL RC (Fedora 45)
 run-name: Zed Arabic RTL RC ${{ inputs.rc || github.run_number }} (Fedora 45)
 
 on:
+  push:
+    branches:
+      - rc/gpui-fedora45
   workflow_dispatch:
     inputs:
       rc:
