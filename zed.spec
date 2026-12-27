@@ -7,7 +7,7 @@
 
 Name:           zed
 Version:        1.33.0
-Release:        31%{?dist}
+Release:        32%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -253,6 +253,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-32
+- Build Fedora 45 Arabic RTL RC against the pinned GPUI fork revision.
+- Keep RC RPM artifacts separate from the COPR-published package release.
+
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-31
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.
