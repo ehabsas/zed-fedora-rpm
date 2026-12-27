@@ -1,32 +1,145 @@
 # Zed for Fedora
 
-Native Fedora RPM packaging for [Zed](https://zed.dev), built from upstream source.
+Native Fedora RPM packaging for [Zed](https://zed.dev), built from upstream source with Fedora-native RPM tooling.
+
+- **Upstream:** Zed `1.33.0` (current SPEC version)
+- **Fedora:** 44 and 45
+- **Architectures:** `x86_64` and `aarch64`
+- **COPR:** [ehabsas/zed](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/)
+- **Packaging repository:** [ehabsas/zed-fedora-rpm](https://github.com/ehabsas/zed-fedora-rpm)
 
 ## Install
+
 ```bash
 sudo dnf copr enable ehabsas/zed
 sudo dnf install zed
 ```
-COPR: https://copr.fedorainfracloud.org/coprs/ehabsas/zed/
 
-## Release pipeline
+The main `zed` package is sufficient to run the editor. File-manager integrations are optional subpackages; install only the integration for the file manager you use (see [Package layout and dependencies](#package-layout-and-dependencies)).
 
-GitHub Actions resolves upstream stable Zed releases, generates the RPM changelog from GitHub release history, downloads the upstream source archive, and creates **one architecture-independent SRPM**.
+## What's included
 
-The GitHub Release contains the single SRPM, exact SPEC, upstream-derived changelog, build metadata, and SHA256SUMS. After publishing it, GitHub Actions submits the same SRPM to COPR for Fedora 44/45 on x86_64 and aarch64.
+### Zed and Fedora integration
 
-After submission, GitHub Actions monitors all four COPR chroots (Fedora 44/45 on x86_64/aarch64) until each reaches a terminal state. The workflow succeeds only when all four builds succeed; a failed, canceled, missing, or timed-out chroot fails the workflow. The GitHub Release is marked with a success marker only after all four builds pass, preventing duplicate submissions on later runs.
+- Builds the official upstream source release into a native RPM; it does not repackage an upstream prebuilt Linux binary.
+- Ships the Zed editor, its CLI (`zed`), desktop entry, application icons, and license files.
+- Keeps Zed's bundled private libraries under `%{_libdir}/zed/lib`; they are not advertised as system-wide RPM capabilities.
+- Lets RPM generate runtime ELF `Requires` for external shared libraries. The private-library `Provides` filter does **not** disable runtime `Requires` generation.
+- Removes the redundant system-library RPATH from `zed-editor`; system library directories are already in the dynamic loader's default search path.
+- Disables upstream self-update polling. Updates are delivered through Fedora RPM/DNF.
+- Uses Cargo's native parallelism (no forced `CARGO_BUILD_JOBS` limit).
 
-If submission or a chroot build fails, inspect the per-chroot result/log links in the workflow output, then retry **Actions → Submit Zed SRPM to COPR** with the existing version and the RPM Release number from the SRPM filename (for example, `1` or `3`); the existing GitHub Release is reused.
+### Arabic RTL patches
 
-## Packaging behavior
+The package carries a set of Zed and GPUI patches for Arabic/right-to-left editing, including cursor placement, movement/navigation, selection, search input, Markdown preview bidi alignment, and WGPU glyph ordering/selection rendering.
 
-- Zed is built from upstream source by COPR.
-- GPUI remains Zed's pinned Cargo Git dependency; the packaging build applies the RTL patches to Cargo's fetched GPUI checkout without rewriting Zed's Cargo workspace or lockfile.
-- Upstream self-updating is disabled; updates are delivered through DNF.
-- Configure the COPR_CONFIG repository secret with the complete copr-cli configuration.
-- Enable chroots: fedora-44-x86_64, fedora-45-x86_64, fedora-44-aarch64, fedora-45-aarch64.
-- Zed's source build requires network access in the COPR buildroot; the submission explicitly enables it.
-- RPM signing is not configured.
+GPUI remains Zed's pinned Cargo Git dependency. The build applies the GPUI patches to the exact GPUI checkout Cargo fetched, without rewriting Zed's Cargo workspace or lockfile. A separate pinned GPUI source archive is used to validate patch applicability during source preparation.
 
-Packaging files are MIT licensed; Zed remains subject to its upstream license.
+### Optional file-manager integrations
+
+The integrations are split into independent RPM subpackages:
+
+- `zed-nautilus`: Open in Zed from Nautilus.
+- `zed-caja`: Open in Zed from Caja.
+- `zed-nemo`: selected-file and current-folder actions in Nemo.
+- `zed-dolphin`: Open in Zed service menu for Dolphin.
+
+## Package layout and dependencies
+
+The dependency graph below describes the **RPM package-level dependencies** declared by this SPEC. Fedora may install additional transitive dependencies of the named integration packages.
+
+```text
+                         zed
+                          |
+          +---------------+---------------+----------------+
+          |               |               |                |
+    zed-nautilus      zed-caja         zed-nemo        zed-dolphin
+          |               |               |                |
+          +-- nautilus-   +-- python3-    +-- nemo-        +-- dolphin
+              python          caja           python
+```
+
+| RPM package | Depends on | Purpose |
+|---|---|---|
+| `zed` | Automatically generated runtime dependencies for its ELF binaries/shared objects and required system capabilities | Main editor and CLI. It has no extra file-manager integration dependency declared in the SPEC. |
+| `zed-nautilus` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nautilus-python` | Nautilus extension. |
+| `zed-caja` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `python3-caja` | Caja extension. |
+| `zed-nemo` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `nemo-python` | Nemo actions. |
+| `zed-dolphin` | Exact matching `zed%{?_isa} = %{version}-%{release}`; `dolphin` | Dolphin service menu. |
+
+**Dependency direction:** each integration package depends on the matching build of `zed`, not the other way around. Installing `zed` alone does not require Nautilus, Caja, Nemo, or Dolphin. Installing an integration also asks DNF to install its corresponding file-manager Python/plugin package; that package in turn brings in its own Fedora dependencies.
+
+### Runtime shared-library dependencies
+
+The main package's ELF dependencies are generated by RPM from the binaries and shared objects in the built package. They are therefore tied to the actual Fedora build and architecture, rather than maintained as a manually hard-coded list in the SPEC. They include the system interfaces Zed uses (for example audio, GLib/GIO, X11/XCB, Wayland, and related runtime libraries).
+
+Zed also bundles some libraries privately in `%{_libdir}/zed/lib`. Those bundled copies must not become global RPM `Provides`: doing so can make DNF believe that installing Zed satisfies a system-wide library requirement even though the provider is a private copy inside Zed's directory. The SPEC excludes only that private directory from automatic `Provides` generation and deliberately leaves automatic `Requires` generation enabled.
+
+To inspect the exact dependencies of a built RPM on your Fedora system:
+
+```bash
+rpm -qp --requires ./zed-*.rpm | sort
+rpm -qp --provides ./zed-*.rpm | sort
+```
+
+### Build dependencies (not installed as Zed runtime dependencies)
+
+The SPEC's `BuildRequires` are build-environment packages. They are not a list of packages that users need to install to run Zed.
+
+| Build purpose | Build requirements |
+|---|---|
+| Native toolchain | `clang`, `gcc`, `gcc-c++`, `llvm`, `lld`, `binutils`, `make`, `cmake`, `musl-gcc` |
+| Graphics, desktop, audio and system development headers | `alsa-lib-devel`, `fontconfig-devel`, `glib2-devel`, `libva-devel`, `libxcb-devel`, `libxkbcommon-x11-devel`, `libzstd-devel`, `pipewire-devel`, `sqlite-devel`, `vulkan-loader-devel`, `wayland-devel`, `openssl-devel` |
+| Packaging and source preparation | `rpm-build` (builder environment), `git`, `curl`, `jq`, `tar`, `gzip`, `patch`, `patchelf`, `python3`, `gettext`, `desktop-file-utils`, `pkgconf-pkg-config` |
+| Perl modules used by the build | `perl-File-Compare`, `perl-File-Copy`, `perl-FindBin`, `perl-IPC-Cmd` |
+
+The build installs the required Rust toolchain and WebAssembly targets through rustup during the build; these are not Fedora RPM runtime dependencies.
+
+## Packaging fixes and known issues
+
+### Fixed in the current packaging
+
+- **Bundled-library provider pollution:** earlier RPMs exposed bundled libraries from `%{_libdir}/zed/lib` as global RPM `Provides`, including bundled X11/XCB, Xau, libstdc++, systemd, and xkbcommon libraries. This could cause incorrect dependency/provider resolution. The current SPEC filters that private directory from `Provides` while retaining automatic external runtime `Requires`.
+- **Redundant RPATH:** the packaged editor's redundant system-library RPATH is removed during `%install`, avoiding Fedora RPM QA complaints.
+- **Unwanted self-updates:** upstream automatic update polling is disabled so DNF remains the package update mechanism.
+- **Package splitting:** file-manager integrations are separate optional subpackages, so users of one file manager do not need the others.
+
+### Known limitations
+
+- The Arabic RTL work is still experimental. The RTL release workflow explicitly warns that a complete interactive GUI test matrix on Fedora/Wayland has not yet been completed. Mixed-direction Arabic/English paragraphs, cursor behavior, selection, and line wrapping still need real desktop testing.
+- The regular CI workflow validates workflow syntax, Python regression tests, shell syntax, SPEC parsing, license layout, and SRPM source preparation. It intentionally does **not** compile the full Zed binary on every push. Full Fedora/architecture builds are performed by the COPR release pipeline or the manually triggered RTL RC workflow.
+- RPMs published for the experimental RTL RC are unsigned; their SHA256 digests are checked. The stable COPR flow is separate.
+
+## Release and build automation
+
+### Stable release
+
+The scheduled release workflow checks upstream once per day; it can also be started manually with an optional version and a `force` input.
+
+1. Resolve and validate a published stable upstream Zed release.
+2. Compare it with the latest published packaging release. Already-published versions are skipped unless `force` is explicitly enabled; older versions are not packaged as downgrades.
+3. Generate the upstream-derived RPM changelog and updated SPEC.
+4. Build one architecture-independent SRPM.
+5. Publish the SRPM and packaging/source metadata as a GitHub Release.
+6. Commit the generated SPEC update to `main`.
+7. Submit that same SRPM to COPR for Fedora 44/45 on `x86_64` and `aarch64`.
+8. Monitor all four COPR chroots until each reaches a terminal state. The release is marked successful only after all four builds pass.
+
+GitHub Releases for stable versions contain source/build artifacts and metadata (the SPEC, SRPM, upstream source checksum/commit information, changelog, BUILDINFO, and SHA256SUMS), **not binary RPMs**. Installable stable binary RPMs are published by COPR.
+
+If a COPR submission or chroot fails, inspect the per-chroot result and log links in the workflow output before retrying **Actions → Submit Zed SRPM to COPR** with the same version and the RPM Release number from the SRPM filename. Do not assume a failed submission means no COPR build was created.
+
+### Experimental Arabic RTL release candidate
+
+The `Build and publish Zed Arabic RTL RC` workflow is manually triggered from `main`. It builds and validates one SRPM, rebuilds the binary RPMs natively for Fedora 44/45 on both architectures, verifies all five expected package names, and publishes the RPMs, SPEC, patches, build information, and checksums as a GitHub pre-release. It does not publish to COPR or change the stable release.
+
+## Repository configuration
+
+- Configure the `COPR_CONFIG` GitHub Actions secret with the complete `copr-cli` configuration.
+- Enable these COPR chroots: `fedora-44-x86_64`, `fedora-45-x86_64`, `fedora-44-aarch64`, and `fedora-45-aarch64`.
+- The source build requires network access in the COPR buildroot; the COPR submission enables it explicitly.
+- RPM signing is not configured for the experimental RTL RC.
+
+## License
+
+Packaging files are MIT licensed. Zed remains subject to its upstream license.
