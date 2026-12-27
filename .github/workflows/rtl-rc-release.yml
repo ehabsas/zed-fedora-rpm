@@ -15,7 +15,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: zed-arabic-rtl-rc-fedora45-${{ github.ref }}
@@ -53,6 +53,7 @@ jobs:
             echo "release=${RELEASE}"
             echo "gpui_rev=${GPUI_REV}"
             echo "rc=${RC}"
+          echo "tag=v${VERSION}-rtl-rc.${RC}"
           } >> "${GITHUB_OUTPUT}"
 
       - name: Build and validate Fedora 45 SRPM
@@ -95,8 +96,6 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     container:
       image: fedora:45
@@ -183,3 +182,122 @@ jobs:
           path: rpms/*
           if-no-files-found: error
           retention-days: 14
+
+
+  publish:
+    name: Publish GitHub pre-release (RC)
+    needs: [source, binary]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the exact tested RC commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Download all tested Fedora 45 x86_64 artifacts
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: zed-rtl-rc-${{ inputs.rc || github.run_number }}-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Prepare and verify release assets
+        id: release
+        env:
+          RC: ${{ inputs.rc || github.run_number }}
+          EXPECTED_GPUI_REV: ${{ needs.source.outputs.gpui_rev }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          TAG="v${VERSION}-rtl-rc.${RC}"
+          SRPM="release-assets/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
+          test -s "${SRPM}"
+          test -s "release-assets/zed-source-${VERSION}.sha256"
+          test -s "release-assets/zed-source-${VERSION}.commit"
+          test -s "release-assets/zed-gpui-${VERSION}.commit"
+          grep -Fxq "${EXPECTED_GPUI_REV}" "release-assets/zed-gpui-${VERSION}.commit"
+
+          EXPECTED_NAMES=(zed zed-nautilus zed-caja zed-nemo zed-dolphin)
+          for NAME in "${EXPECTED_NAMES[@]}"; do
+            RPM="release-assets/${NAME}-${VERSION}-${RELEASE}.fc45.x86_64.rpm"
+            test -s "${RPM}"
+            rpm -qp "${RPM}" >/dev/null
+          done
+          RPM_COUNT="$(find release-assets -maxdepth 1 -type f -name 'zed-*.fc45.x86_64.rpm' | wc -l)"
+          [[ "${RPM_COUNT}" -eq "${#EXPECTED_NAMES[@]}" ]]
+          if find release-assets -maxdepth 1 -type f -name '*.aarch64.rpm' | grep -q .; then
+            echo "::error::Unexpected non-x86_64 RPM found in RC release assets"
+            exit 1
+          fi
+
+          cp zed.spec release-assets/zed.spec
+          cp patches/*.patch release-assets/
+          {
+            echo "Zed Arabic RTL experimental build"
+            echo "Upstream version: ${VERSION}"
+            echo "RPM release: ${RELEASE}"
+            echo "RC: ${RC}"
+            echo "Source branch: ${GITHUB_REF_NAME}"
+            echo "Source commit: ${GITHUB_SHA}"
+            echo "Fedora target: 45"
+            echo "Architecture: x86_64"
+            echo "GPUI RTL fork commit: ${EXPECTED_GPUI_REV}"
+            echo "Build method: source RPM rebuilt natively on Fedora 45 x86_64"
+            echo "RPM signatures: intentionally unsigned for manual RC testing; digests verified"
+            echo "This is a pre-release for manual RC testing, not a stable release."
+          } > release-assets/BUILDINFO
+          (
+            cd release-assets
+            CHECKSUMS_TMP="$(mktemp)"
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > "${CHECKSUMS_TMP}"
+            mv "${CHECKSUMS_TMP}" SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Create or update the GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          NOTES="$(cat <<'EOF'
+          ## Experimental Arabic RTL build
+
+          This pre-release was built from the `rc/gpui-fedora45` branch. It is intended for manual installation and testing only.
+
+          ### Included packages
+          - Fedora 45
+          - x86_64
+          - Five installable binary RPM packages and the source RPM
+          - SHA256 checksums, build metadata, SPEC, applied patches, and pinned GPUI RTL revision
+
+          ### Testing focus
+          Please test Arabic shaping and diacritics, mixed Arabic/English text, cursor placement, visual left/right navigation, selection, and line wrapping.
+
+          **Known limitation:** this RC still requires interactive GUI testing on Fedora/Wayland. RTL behavior may be incomplete, especially in mixed-direction paragraphs. Do not treat this as a stable release.
+
+          ### Install
+          Download the five RPM packages matching Fedora 45 x86_64, then install the required packages with:
+
+          ```bash
+          sudo dnf install ./zed-*.fc45.x86_64.rpm
+          ```
+
+          Check `SHA256SUMS` before installation. RPMs in this RC are intentionally unsigned; their package digests are verified during the build. This release does not publish to COPR and does not modify the stable package release.
+          EOF
+          )"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "${TAG}" --title "Zed ${VERSION} Arabic RTL RC" --notes "${NOTES}" --prerelease --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${TAG}" release-assets/* --title "Zed ${VERSION} Arabic RTL RC" --notes "${NOTES}" --prerelease --target "${GITHUB_SHA}" --repo "${GITHUB_REPOSITORY}"
+          fi
