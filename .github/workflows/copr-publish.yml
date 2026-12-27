@@ -56,7 +56,8 @@ jobs:
 
           FONT_ALREADY_PUBLISHED=false
           if [[ -s packaging/kawkab-mono-fonts.copr-success ]] &&
-             grep -Fxq 'kawkab-mono-fonts-0.501-1.fc44' packaging/kawkab-mono-fonts.copr-success; then
+             grep -Fxq 'kawkab-mono-fonts-0.501-1.fc44' packaging/kawkab-mono-fonts.copr-success &&
+             grep -Fxq 'COPR chroots: fedora-44-x86_64,fedora-45-x86_64,fedora-44-aarch64,fedora-45-aarch64' packaging/kawkab-mono-fonts.copr-success; then
             FONT_ALREADY_PUBLISHED=true
             if ! grep -Fq '<!-- kawkab-font-copr-builds-succeeded -->' <<< "${BODY}"; then
               printf -v BODY '%s\n\n%s' "${BODY}" '<!-- kawkab-font-copr-builds-succeeded -->'
@@ -136,6 +137,7 @@ jobs:
           TAG="v${VERSION}"
           BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on \
             --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 \
+            --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 \
             ehabsas/zed srpms/kawkab-mono-fonts-0.501-1.fc44.src.rpm 2>&1)" || {
               printf '%s\n' "${BUILD_OUTPUT}"
               exit 1
@@ -150,12 +152,13 @@ jobs:
           printf -v BODY '%s\n\n<!-- kawkab-font-copr-build-submitted:%s -->' "${BODY}" "${BUILD_ID}"
           gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
           python3 scripts/monitor-copr-build.py "${BUILD_ID}" \
-            "fedora-44-x86_64,fedora-45-x86_64"
+            "fedora-44-x86_64,fedora-45-x86_64,fedora-44-aarch64,fedora-45-aarch64"
 
           git fetch origin main
           git switch --force-create copr-font-marker origin/main
           cat > packaging/kawkab-mono-fonts.copr-success <<EOF
           kawkab-mono-fonts-0.501-1.fc44
+          COPR chroots: fedora-44-x86_64,fedora-45-x86_64,fedora-44-aarch64,fedora-45-aarch64
           COPR build: ${BUILD_ID}
           EOF
           git config user.name "github-actions[bot]"
