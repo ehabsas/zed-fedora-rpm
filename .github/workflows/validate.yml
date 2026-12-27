@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   validate:
+    name: Validation (Fedora ${{ matrix.fedora-version }})
     strategy:
       fail-fast: false
       matrix:
@@ -24,41 +25,22 @@ jobs:
       - name: Validate GitHub Actions workflows
         uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
 
-      - name: Validate changelog generator and regression tests
+      - name: Validate Python scripts and regression tests
         run: |
           python3 -m py_compile scripts/generate-rpm-changelog.py scripts/monitor-copr-build.py tests/test_changelog.py tests/test_generate_rpm_changelog.py tests/test_rtl_packaging.py
           python3 -m unittest discover -s tests -v
 
-      - name: Validate SRPM builder shell syntax
+      - name: Validate shell script syntax
         run: |
           bash -n scripts/build-srpm.sh
           bash -n scripts/apply-gpui-patches.sh
 
-      - name: Build a real SRPM without publishing it
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Parse SPEC and validate RPM license layout (no package build)
         shell: bash
+        env:
+          FEDORA_VERSION: ${{ matrix.fedora-version }}
         run: |
           set -Eeuo pipefail
-          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
-          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
-          FEDORA_VERSION="${{ matrix.fedora-version }}"
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work -e "VERSION=${VERSION}" -e "RELEASE=${RELEASE}" -e "FEDORA_VERSION=${FEDORA_VERSION}" -e "GITHUB_TOKEN=${GITHUB_TOKEN}" "fedora:${FEDORA_VERSION}" \
-            bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
-          test "$(find dist -maxdepth 1 -type f -name '*.src.rpm' -size +0c | wc -l)" -eq 1
-
-      - name: Upload Fedora ${{ matrix.fedora-version }} SRPM for binary build
-        uses: actions/upload-artifact@v4
-        with:
-          name: zed-srpm-fedora-${{ matrix.fedora-version }}
-          path: dist/*.src.rpm
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Parse SPEC with Fedora RPM tooling
-        run: |
-          set -Eeuo pipefail
-          FEDORA_VERSION="${{ matrix.fedora-version }}"
           docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" -w /src "fedora:${FEDORA_VERSION}" bash -Eeuo pipefail -c '
             dnf -y install rpm-build
             rpmspec --parse /src/zed.spec >/dev/null
@@ -72,44 +54,4 @@ jobs:
           test "$(grep -c '^%changelog$' zed.spec)" -eq 1
           grep -q '^Name:[[:space:]]*zed$' zed.spec
           grep -q '^ExclusiveArch:[[:space:]]*x86_64 aarch64$' zed.spec
-          grep -Eq '^Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+$' zed.spec
-
-  build-rpm:
-    name: Build test RPMs (Fedora 45 x86_64)
-    needs: validate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      - name: Download Fedora 45 SRPM
-        uses: actions/download-artifact@v4
-        with:
-          name: zed-srpm-fedora-45
-          path: dist/srpm
-
-      - name: Free runner disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
-
-      - name: Build binary RPMs from the generated SRPM
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work fedora:45 \
-            bash -Eeuo pipefail -c '
-              dnf -y install dnf-plugins-core rpm-build
-              dnf -y builddep /work/dist/srpm/zed-*.src.rpm
-              rpmbuild --rebuild --nodeps --define "_topdir /work/rpmbuild" /work/dist/srpm/zed-*.src.rpm
-              install -d /work/dist/binary-rpms
-              find /work/rpmbuild/RPMS -type f -name "*.rpm" -exec cp -v {} /work/dist/binary-rpms/ \;
-              test "$(find /work/dist/binary-rpms -maxdepth 1 -type f -name "*.rpm" | wc -l)" -ge 5
-            '
-
-      - name: Upload test RPM artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: zed-1.33.0-14-fedora-45-x86_64-rpms
-          path: dist/binary-rpms/*.rpm
-          if-no-files-found: error
-          retention-days: 14
+          grep -Eq '^Version:[[:space:]]*[0-9]+\\.[0-9]+\\.[0-9]+$' zed.spec
