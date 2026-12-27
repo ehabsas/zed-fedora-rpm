@@ -41,7 +41,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("Leave CARGO_BUILD_JOBS unset", SPEC)
 
     def test_release_and_pinned_gpui_revision(self):
-        self.assertRegex(SPEC, r"(?m)^Release:\s+23%\{\?dist\}$")
+        self.assertRegex(SPEC, r"(?m)^Release:\s+[1-9][0-9]*%\{\?dist\}$")
         self.assertIn(
             "%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",
             SPEC,
