@@ -3,7 +3,7 @@
 # Keep bundled Zed libraries private; do not advertise them as system-wide providers.
 %global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
 
-%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
+%global gpui_rtl_rev f2ebd1923f684d9627e88eb4498698f872a7d4a5
 
 Name:           zed
 Version:        1.33.0
@@ -19,8 +19,6 @@ Source2:        zed-caja.py
 Source3:        zed-dolphin.desktop
 Source4:        zed-nemo-selected.nemo_action
 Source5:        zed-nemo-background.nemo_action
-Source6:        gpui-%{gpui_rtl_rev}.tar.gz
-Source7:        apply-gpui-patches.sh
 Patch0:         zed-editor-rtl-cursor.patch
 Patch1:         zed-editor-rtl-movement.patch
 Patch2:         zed-editor-rtl-navigation.patch
@@ -28,11 +26,6 @@ Patch3:         markdown-preview-bidi-alignment.patch
 Patch4:         zed-cli-restore-window.patch
 Patch5:         zed-search-input-rtl.patch
 Patch6:         zed-editor-rtl-selection.patch
-Patch7:         gpui-rtl-cursor.patch
-Patch8:         gpui-rtl-direction.patch
-Patch9:         gpui-wgpu-rtl-glyph-order.patch
-Patch10:         gpui-rtl-selection-background.patch
-Patch11:         gpui-rtl-selection-highlight.patch
 Patch12:         zed-kawkab-font-defaults.patch
 
 ExclusiveArch:  x86_64 aarch64
@@ -126,21 +119,16 @@ patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
 patch --batch --forward -p0 < %{PATCH12}
 
-# Validate GPUI patches against the exact upstream Git revision without
-# adding GPUI to Zed's Cargo workspace or rewriting Cargo.toml/Cargo.lock.
-GPUI_VALIDATION_DIR="../gpui-validation"
-rm -rf "${GPUI_VALIDATION_DIR}"
-install -d "${GPUI_VALIDATION_DIR}"
-tar -xzf %{SOURCE6} -C "${GPUI_VALIDATION_DIR}" --strip-components=1
-(
-    cd "${GPUI_VALIDATION_DIR}"
-    patch --batch --forward -p0 < %{PATCH7}
-    patch --batch --forward -p0 < %{PATCH8}
-    patch --batch --forward -p0 < %{PATCH9}
-    patch --batch --forward -p0 < %{PATCH10}
-    patch --batch --forward -p0 < %{PATCH11}
-)
-rm -rf "${GPUI_VALIDATION_DIR}"
+# Point every GPUI crate dependency at the tested Arabic RTL fork revision.
+grep -Fq 'https://github.com/zed-industries/gpui' Cargo.toml
+grep -Fq '72729192efec27c9f1072f5fba3c272dc38ee2fa' Cargo.toml
+sed -i \
+    -e 's#https://github.com/zed-industries/gpui#https://github.com/ehabsas/gpui#g' \
+    -e 's/72729192efec27c9f1072f5fba3c272dc38ee2fa/%{gpui_rtl_rev}/g' \
+    Cargo.toml Cargo.lock
+grep -Fq 'https://github.com/ehabsas/gpui' Cargo.toml
+grep -Fq 'https://github.com/ehabsas/gpui?rev=%{gpui_rtl_rev}#%{gpui_rtl_rev}' Cargo.lock
+
 git init
 git add -A
 GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' \
@@ -163,9 +151,10 @@ rustup toolchain install 1.100.0 --profile minimal \
     --component rustfmt --component clippy --component rust-analyzer --component rust-src \
     --target wasm32-wasip2 --target wasm32-unknown-unknown
 
-# Keep Zed's upstream Git dependency and lockfile intact. Cargo fetches GPUI
-# at the revision pinned by Zed; apply our patches to that Git checkout only.
-%{SOURCE7} "%{gpui_rtl_rev}" "%{_sourcedir}"
+# Resolve the exact GPUI fork revision selected in the SPEC and lock it
+# before compiling Zed. The source RPM itself remains reproducible.
+cargo fetch
+cargo fetch --locked
 
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS ./script/bundle-linux --skip-sentry
 
