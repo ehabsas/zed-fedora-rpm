@@ -29,9 +29,11 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 - Disables upstream self-update polling. Updates are delivered through Fedora RPM/DNF.
 - Uses Cargo's native parallelism (no forced `CARGO_BUILD_JOBS` limit).
 
-### Arabic RTL patches
+### Arabic RTL patches and test status
 
 The package carries a set of Zed and GPUI patches for Arabic/right-to-left editing, including cursor placement, movement/navigation, selection, search input, Markdown preview bidi alignment, and WGPU glyph ordering/selection rendering.
+
+**Current test result:** the Arabic-language/RTL fixes have been tested on the maintainer's Fedora machine and are working as expected. The corresponding COPR build has also completed successfully. This confirms the packaging/build path and the tested Arabic behavior; it does not mean every remaining desktop issue is resolved.
 
 GPUI remains Zed's pinned Cargo Git dependency. The build applies the GPUI patches to the exact GPUI checkout Cargo fetched, without rewriting Zed's Cargo workspace or lockfile. A separate pinned GPUI source archive is used to validate patch applicability during source preparation.
 
@@ -104,9 +106,10 @@ The build installs the required Rust toolchain and WebAssembly targets through r
 - **Unwanted self-updates:** upstream automatic update polling is disabled so DNF remains the package update mechanism.
 - **Package splitting:** file-manager integrations are separate optional subpackages, so users of one file manager do not need the others.
 
-### Known limitations
+### Known limitations and remaining bugs
 
-- The Arabic RTL work is still experimental. The RTL release workflow explicitly warns that a complete interactive GUI test matrix on Fedora/Wayland has not yet been completed. Mixed-direction Arabic/English paragraphs, cursor behavior, selection, and line wrapping still need real desktop testing.
+- **Opening more than one Zed window is still a known unresolved issue.** The Arabic/RTL fixes have been tested successfully, but the multi-window problem remains and should not be considered fixed by the current COPR build. It needs a separate investigation and regression test.
+- The Arabic RTL changes have passed the maintainer's practical test on their Fedora machine. However, this is not a claim that every Fedora/Wayland desktop combination or every mixed-direction text scenario has been exhaustively tested. Broader GUI testing is still useful, especially for mixed Arabic/English paragraphs, cursor behavior, selection, and line wrapping.
 - The regular CI workflow validates workflow syntax, Python regression tests, shell syntax, SPEC parsing, license layout, and SRPM source preparation. It intentionally does **not** compile the full Zed binary on every push. Full Fedora/architecture builds are performed by the COPR release pipeline or the manually triggered RTL RC workflow.
 - RPMs published for the experimental RTL RC are unsigned; their SHA256 digests are checked. The stable COPR flow is separate.
 
