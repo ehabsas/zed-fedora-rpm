@@ -69,8 +69,15 @@ jobs:
             success="<!-- ${component}-copr-builds-succeeded -->"
             submitted="<!-- ${component}-copr-build-submitted:"
             output_name="${component//-/_}_skip"
-            if [[ "${component}" == "kawkab-font" && "${FONT_ALREADY_PUBLISHED}" == "true" ]]; then
-              echo "${output_name}=true" >> "${GITHUB_OUTPUT}"
+            if [[ "${component}" == "kawkab-font" ]]; then
+              if [[ "${FONT_ALREADY_PUBLISHED}" == "true" ]]; then
+                echo "${output_name}=true" >> "${GITHUB_OUTPUT}"
+              elif grep -Fq "${success}" <<< "${BODY}" || grep -Fq "${submitted}" <<< "${BODY}"; then
+                echo "::error::Kawkab Mono has a legacy or incomplete COPR marker that does not confirm all four Fedora chroots. Refusing to resubmit the same SRPM. Reconcile the existing COPR build and publish a new SRPM/release for any retry."
+                exit 1
+              else
+                echo "${output_name}=false" >> "${GITHUB_OUTPUT}"
+              fi
             elif grep -Fq "${success}" <<< "${BODY}"; then
               echo "${output_name}=true" >> "${GITHUB_OUTPUT}"
             elif grep -Fq "${submitted}" <<< "${BODY}"; then
