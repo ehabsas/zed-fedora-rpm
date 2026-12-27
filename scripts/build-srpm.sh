@@ -53,18 +53,19 @@ INTEGRATIONS=(
 for source_file in "${INTEGRATIONS[@]}"; do
   install -m 0644 "/work/packaging/${source_file}" "${TOPDIR}/SOURCES/${source_file}"
 done
-GPUI_RTL_REV="$(awk '$1 == "%global" && $2 == "gpui_rtl_rev" { print $3; exit }' /work/zed.spec)"
+GPUI_RTL_REV="${GPUI_RTL_REV:?GPUI_RTL_REV must be resolved from the GPUI branch HEAD}"
 [[ "${GPUI_RTL_REV}" =~ ^[0-9a-f]{40}$ ]]
-grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" /work/zed.spec
+SPEC_FILE="${TOPDIR}/SPECS/zed.spec"
+sed "s/^%global gpui_rtl_rev .*/%global gpui_rtl_rev ${GPUI_RTL_REV}/" /work/zed.spec > "${SPEC_FILE}"
+grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" "${SPEC_FILE}"
 (
   cd "${TOPDIR}/SOURCES"
   sha256sum v"${VERSION}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" > /work/dist/zed-source-"${VERSION}".sha256
 )
 printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 printf "%s\n" "${GPUI_RTL_REV}" > "/work/dist/zed-gpui-${VERSION}.commit"
-cp /work/zed.spec "${TOPDIR}/SPECS/zed.spec"
-rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
-rpmbuild -bs --define "_topdir ${TOPDIR}" "${TOPDIR}/SPECS/zed.spec"
+rpmbuild -bp --nodeps --define "_topdir ${TOPDIR}" "${SPEC_FILE}"
+rpmbuild -bs --define "_topdir ${TOPDIR}" "${SPEC_FILE}"
 mapfile -t SRPMS < <(find "${TOPDIR}/SRPMS" -maxdepth 1 -type f -name "zed-${VERSION}-*.src.rpm" -size +0c)
 if [[ "${#SRPMS[@]}" -ne 1 ]]; then
   echo "Expected exactly one SRPM; found ${#SRPMS[@]}" >&2
