@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-grep -Fq 'Requires:       kawkab-mono-fonts' zed.spec
+grep -Fq 'Recommends:     kawkab-mono-fonts' zed.spec
+grep -Fq 'Recommends:     kawkab-mono-fonts' zed.spec
+if grep -Fq 'Requires:       kawkab-mono-fonts' zed.spec; then
+  echo 'Kawkab Mono must remain a weak dependency, not a hard requirement.' >&2
+  exit 1
+fi
 grep -Fq 'Patch12:         zed-kawkab-font-defaults.patch' zed.spec
 grep -Fq 'patch --batch --forward -p0 < %{PATCH12}' zed.spec
 grep -Fq '"buffer_font_family": "Kawkab Mono"' patches/zed-kawkab-font-defaults.patch
