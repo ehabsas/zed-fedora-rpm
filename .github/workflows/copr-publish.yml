@@ -53,11 +53,26 @@ jobs:
             echo "skip=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
+
+          FONT_ALREADY_PUBLISHED=false
+          if [[ -s packaging/kawkab-mono-fonts.copr-success ]] &&
+             grep -Fxq 'kawkab-mono-fonts-0.501-1.fc44' packaging/kawkab-mono-fonts.copr-success; then
+            FONT_ALREADY_PUBLISHED=true
+            if ! grep -Fq '<!-- kawkab-font-copr-builds-succeeded -->' <<< "${BODY}"; then
+              BODY="${BODY}
+
+<!-- kawkab-font-copr-builds-succeeded -->"
+              gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
+            fi
+          fi
+
           for component in kawkab-font zed; do
             success="<!-- ${component}-copr-builds-succeeded -->"
             submitted="<!-- ${component}-copr-build-submitted:"
             output_name="${component//-/_}_skip"
-            if grep -Fq "${success}" <<< "${BODY}"; then
+            if [[ "${component}" == "kawkab-font" && "${FONT_ALREADY_PUBLISHED}" == "true" ]]; then
+              echo "${output_name}=true" >> "${GITHUB_OUTPUT}"
+            elif grep -Fq "${success}" <<< "${BODY}"; then
               echo "${output_name}=true" >> "${GITHUB_OUTPUT}"
             elif grep -Fq "${submitted}" <<< "${BODY}"; then
               echo "::error::${component} has a COPR submission without a confirmed success marker. Refusing to resubmit the same SRPM. Reconcile the existing COPR build and publish a new SRPM/release for any retry."
@@ -108,7 +123,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           install -d -m 0700 "${HOME}/.config"
-          printf '%s\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
+          printf '%s\\n' "${COPR_CONFIG}" > "${HOME}/.config/copr"
           chmod 0600 "${HOME}/.config/copr"
 
       - name: Submit Kawkab Mono font SRPM first
@@ -124,23 +139,40 @@ jobs:
           BUILD_OUTPUT="$(copr-cli build --nowait --enable-net on \
             --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 \
             ehabsas/zed srpms/kawkab-mono-fonts-0.501-1.fc44.src.rpm 2>&1)" || {
-              printf '%s\n' "${BUILD_OUTPUT}"
+              printf '%s\\n' "${BUILD_OUTPUT}"
               exit 1
             }
-          printf '%s\n' "${BUILD_OUTPUT}"
-          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
+          printf '%s\\n' "${BUILD_OUTPUT}"
+          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
           [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || {
             echo "::error::Could not extract Kawkab Mono COPR build ID."
             exit 1
           }
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
-          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --notes "${BODY}"$'\n\n<!-- kawkab-font-copr-build-submitted:'"${BUILD_ID}"' -->'
+          BODY="${BODY}
+
+<!-- kawkab-font-copr-build-submitted:${BUILD_ID} -->"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
           python3 scripts/monitor-copr-build.py "${BUILD_ID}" \
             "fedora-44-x86_64,fedora-45-x86_64"
+
+          git fetch origin main
+          git switch --force-create copr-font-marker origin/main
+          cat > packaging/kawkab-mono-fonts.copr-success <<EOF
+          kawkab-mono-fonts-0.501-1.fc44
+          COPR build: ${BUILD_ID}
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packaging/kawkab-mono-fonts.copr-success
+          git commit -m "Record successful Kawkab Mono COPR publication"
+          git push origin HEAD:main
+
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
-          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --notes "${BODY}"$'\n\n<!-- kawkab-font-copr-builds-succeeded -->'
+          BODY="${BODY}
+
+<!-- kawkab-font-copr-builds-succeeded -->"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
 
       - name: Submit Zed SRPM after Kawkab Mono succeeds
         if: steps.guard.outputs.skip != 'true' && steps.guard.outputs.zed_skip != 'true'
@@ -158,22 +190,26 @@ jobs:
             --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 \
             --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 \
             ehabsas/zed "srpms/zed-${VERSION}-${RELEASE}.fc44.src.rpm" 2>&1)" || {
-              printf '%s\n' "${BUILD_OUTPUT}"
+              printf '%s\\n' "${BUILD_OUTPUT}"
               exit 1
             }
-          printf '%s\n' "${BUILD_OUTPUT}"
-          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
+          printf '%s\\n' "${BUILD_OUTPUT}"
+          BUILD_ID="$(sed -nE 's/^Created builds:[[:space:]]*([0-9]+).*$/\\1/p' <<< "${BUILD_OUTPUT}" | tail -n1)"
           [[ "${BUILD_ID}" =~ ^[0-9]+$ ]] || {
             echo "::error::Could not extract Zed COPR build ID."
             exit 1
           }
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
-          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --notes "${BODY}"$'\n\n<!-- zed-copr-build-submitted:'"${BUILD_ID}"' -->'
+          BODY="${BODY}
+
+<!-- zed-copr-build-submitted:${BUILD_ID} -->"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
           python3 scripts/monitor-copr-build.py "${BUILD_ID}"
           BODY="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
-          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --notes "${BODY}"$'\n\n<!-- zed-copr-builds-succeeded -->'
+          BODY="${BODY}
+
+<!-- zed-copr-builds-succeeded -->"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
 
       - name: Mark release successful only after both components pass
         if: steps.guard.outputs.skip != 'true'
@@ -192,6 +228,8 @@ jobs:
             exit 1
           fi
           if ! grep -Fq '<!-- copr-builds-succeeded -->' <<< "${BODY}"; then
-            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-              --notes "${BODY}"$'\n\n<!-- copr-builds-succeeded -->'
+            BODY="${BODY}
+
+<!-- copr-builds-succeeded -->"
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes "${BODY}"
           fi
