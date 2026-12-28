@@ -9,7 +9,7 @@
 
 Name:           zed
 Version:        1.34.0
-Release:        36%{?dist}
+Release:        37%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -132,6 +132,15 @@ old = "        ScrollDelta::Lines(lines) => lines.y,\n"
 new = old + "        ScrollDelta::Pages(pages) => pages.y,\n"
 if content.count(old) != 1:
     raise SystemExit("Expected exactly one ScrollDelta::Lines match arm")
+source.write_text(content.replace(old, new))
+
+# GPUI 0.3 also adds page-based scroll deltas to Mermaid zoom handling.
+source = Path("crates/markdown/src/mermaid.rs")
+content = source.read_text()
+old = "        ScrollDelta::Pixels(pixels) => f32::from(pixels.y) / PIXELS_PER_ZOOM_TICK,\n"
+new = "        ScrollDelta::Pages(pages) => pages.y,\n" + old
+if content.count(old) != 1:
+    raise SystemExit("Expected exactly one Mermaid pixel scroll match arm")
 source.write_text(content.replace(old, new))
 PY
 
@@ -274,6 +283,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-37
+- Handle GPUI page-based scroll deltas in Mermaid zoom handling.
+
 * Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-36
 - Handle GPUI page-based scroll deltas in the buffer font-size scroll handler.
 
