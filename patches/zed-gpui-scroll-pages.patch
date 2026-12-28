@@ -17,16 +17,11 @@
          };
 --- crates/editor/src/element/mouse.rs
 +++ crates/editor/src/element/mouse.rs
-@@ -536,5 +536,11 @@
-                                 gpui::ScrollDelta::Lines(lines) => {
-                                     //Not trackpad
+@@ -538,3 +538,7 @@
                                      point(lines.x * glyph_width, lines.y * line_height)
                                  }
 +                                gpui::ScrollDelta::Pages(pages) => {
-+                                    point(
-+                                        pages.x * position_map.size.width,
-+                                        pages.y * position_map.size.height,
-+                                    )
++                                    point(pages.x * position_map.size.width, pages.y * position_map.size.height)
 +                                }
                              };
 --- crates/image_viewer/src/image_viewer.rs
