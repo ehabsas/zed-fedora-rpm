@@ -153,6 +153,11 @@ rustup toolchain install 1.100.0 --profile minimal \
     --component rustfmt --component clippy --component rust-analyzer --component rust-src \
     --target wasm32-wasip2 --target wasm32-unknown-unknown
 
+# The GPUI main HEAD selected for this build requires libc >= 0.2.191.
+# Zed 1.34.0-pre's lockfile pins 0.2.186, so update only libc to a
+# compatible version before resolving the complete dependency graph.
+cargo update -p libc --precise 0.2.192
+
 # Resolve the exact GPUI fork revision selected in the SPEC and lock it
 # before compiling Zed. The source RPM itself remains reproducible.
 cargo fetch
