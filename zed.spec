@@ -5,15 +5,16 @@
 
 # Resolved from ehabsas/gpui main HEAD at the start of each RC build.
 %global gpui_rtl_rev 0000000000000000000000000000000000000000
+%global upstream_tag v1.34.0-pre
 
 Name:           zed
-Version:        1.33.0
-Release:        32%{?dist}
+Version:        1.34.0
+Release:        33%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
 URL:            https://zed.dev/
-Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
+Source0:        https://github.com/zed-industries/zed/archive/refs/tags/%{upstream_tag}.tar.gz
 
 Source1:        zed-nautilus.py
 Source2:        zed-caja.py
@@ -122,7 +123,7 @@ patch --batch --forward -p0 < %{PATCH12}
 
 # Point every GPUI crate dependency at the tested Arabic RTL fork revision.
 grep -Fq 'https://github.com/zed-industries/gpui' Cargo.toml
-grep -Fq '72729192efec27c9f1072f5fba3c272dc38ee2fa' Cargo.toml
+grep -Fq 'ae352876787d0f3ec39592b7ba8fc6186eb4700e' Cargo.toml
 sed -i \
     -e 's#https://github.com/zed-industries/gpui#https://github.com/ehabsas/gpui#g' \
     -e 's/72729192efec27c9f1072f5fba3c272dc38ee2fa/%{gpui_rtl_rev}/g' \
@@ -165,7 +166,7 @@ test "$(git log -1 --format=%aI)" = "2000-01-01T00:00:00Z"
 test "$(git log -1 --format=%cI)" = "2000-01-01T00:00:00Z"
 BUNDLE="target/release/zed-linux-$(uname -m).tar.gz"
 test -s "${BUNDLE}"
-# Zed v1.33.0 gates automatic polling on the compile-time/runtime explanation.
+# Zed v1.34.0-pre gates automatic polling on the compile-time/runtime explanation.
 # Require the package-manager message to be embedded in the final application.
 tar -xOf "${BUNDLE}" zed.app/libexec/zed-editor | strings | \
     grep -Fq "Zed is managed by RPM. Update it with DNF."
@@ -254,8 +255,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
-* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-32
-- Build Fedora 45 Arabic RTL RC against the latest GPUI main branch HEAD.
+* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-33
+- Update the RC source to Zed 1.34.0-pre, which uses GPUI 0.3.0.
+- Resolve the Arabic RTL GPUI fork from main HEAD for each RC build.
 - Keep RC RPM artifacts separate from the COPR-published package release.
 
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-31

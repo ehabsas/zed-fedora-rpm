@@ -4,6 +4,8 @@ VERSION="${1:?Usage: build-srpm.sh VERSION RELEASE}"
 RELEASE="${2:?Usage: build-srpm.sh VERSION RELEASE}"
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
 [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+UPSTREAM_TAG="${UPSTREAM_TAG:?UPSTREAM_TAG must match the upstream Zed source tag}"
+[[ "${UPSTREAM_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
 dnf -y install rpm-build curl jq tar gzip git patch python3 coreutils findutils
 FEDORA_VERSION="$(rpm -E '%fedora')"
 [[ "${FEDORA_VERSION}" == "44" || "${FEDORA_VERSION}" == "45" ]] || {
@@ -18,7 +20,7 @@ API_CURL_ARGS=(--proto =https --tlsv1.2 --fail --location --retry 3 --retry-all-
 if [[ -n "${GITHUB_TOKEN:-}" ]]; then
   API_CURL_ARGS+=(--header "Authorization: Bearer ${GITHUB_TOKEN}")
 fi
-REF_JSON="$(curl "${API_CURL_ARGS[@]}" "https://api.github.com/repos/zed-industries/zed/git/ref/tags/v${VERSION}")"
+REF_JSON="$(curl "${API_CURL_ARGS[@]}" "https://api.github.com/repos/zed-industries/zed/git/ref/tags/${UPSTREAM_TAG}")"
 OBJECT_TYPE="$(jq -r ".object.type" <<< "${REF_JSON}")"
 OBJECT_SHA="$(jq -r ".object.sha" <<< "${REF_JSON}")"
 while [[ "${OBJECT_TYPE}" == "tag" ]]; do
@@ -79,4 +81,4 @@ if [[ "${NVR}" != "${EXPECTED_NVR}" ]]; then
   exit 1
 fi
 install -m 0644 "${SRPMS[0]}" "/work/dist/${NVR}.src.rpm"
-echo "Built ${NVR}.src.rpm from Zed commit ${OBJECT_SHA} with GPUI ${GPUI_RTL_REV}"
+echo "Built ${NVR}.src.rpm from Zed tag ${UPSTREAM_TAG} (commit ${OBJECT_SHA}) with GPUI ${GPUI_RTL_REV}"

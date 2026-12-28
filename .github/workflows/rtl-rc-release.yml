@@ -45,14 +45,17 @@ jobs:
           [[ "${GITHUB_REF_NAME}" == "rc/gpui-fedora45" ]]
           [[ "${RC}" =~ ^[1-9][0-9]*$ ]]
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          UPSTREAM_TAG="$(awk '$1 == "%global" && $2 == "upstream_tag" { print $3; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
           GPUI_BRANCH="main"
           GPUI_REV="$(git ls-remote https://github.com/ehabsas/gpui.git "refs/heads/${GPUI_BRANCH}" | awk 'NR == 1 { print $1; exit }')"
           [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${UPSTREAM_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
           [[ "${GPUI_REV}" =~ ^[0-9a-f]{40}$ ]]
           {
             echo "version=${VERSION}"
+            echo "upstream_tag=${UPSTREAM_TAG}"
             echo "release=${RELEASE}"
             echo "gpui_rev=${GPUI_REV}"
             echo "rc=${RC}"
@@ -63,6 +66,7 @@ jobs:
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           RELEASE: ${{ steps.meta.outputs.release }}
+          UPSTREAM_TAG: ${{ steps.meta.outputs.upstream_tag }}
           GITHUB_TOKEN: ${{ github.token }}
           GPUI_RTL_REV: ${{ steps.meta.outputs.gpui_rev }}
         shell: bash
@@ -70,7 +74,7 @@ jobs:
           set -Eeuo pipefail
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" -w /work \
-            -e VERSION -e RELEASE -e GITHUB_TOKEN -e GPUI_RTL_REV \
+            -e VERSION -e RELEASE -e UPSTREAM_TAG -e GITHUB_TOKEN -e GPUI_RTL_REV \
             fedora:45 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
@@ -241,6 +245,7 @@ jobs:
           {
             echo "Zed Arabic RTL experimental build"
             echo "Upstream version: ${VERSION}"
+            echo "Upstream tag: v1.34.0-pre"
             echo "RPM release: ${RELEASE}"
             echo "RC: ${RC}"
             echo "Source branch: ${GITHUB_REF_NAME}"
