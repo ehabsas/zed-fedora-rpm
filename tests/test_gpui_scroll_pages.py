@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,11 +12,11 @@ WORKFLOW = (ROOT / ".github/workflows/validate-rtl-rc-build.yml").read_text()
 
 class GpuiScrollPagesTests(unittest.TestCase):
     def test_build_uses_a_static_gpui_revision_pin(self):
-        self.assertIn(
-            "%global gpui_rtl_rev 4f7094bab1b09190fe80ecb37e29a52a575e1c83",
-            SPEC,
-        )
+        match = re.search(r"(?m)^%global gpui_rtl_rev ([0-9a-f]{40})$", SPEC)
+        self.assertIsNotNone(match, "zed.spec must pin GPUI to a full commit SHA")
+        self.assertNotEqual(match.group(1), "0" * 40)
         self.assertIn('SPEC_GPUI_RTL_REV="$(awk', BUILDER)
+        self.assertIn('GPUI_RTL_REV="${SPEC_GPUI_RTL_REV}"', BUILDER)
         self.assertNotIn("git ls-remote", BUILDER)
         self.assertNotIn("git ls-remote", WORKFLOW)
         self.assertNotIn("inputs.rc", WORKFLOW)
