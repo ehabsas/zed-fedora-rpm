@@ -30,7 +30,7 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertIn(".pixel_delta(line_height, self.last_content.terminal_bounds.bounds.size)", PATCH)
         self.assertIn("pages.x * position_map.size.width", PATCH)
         self.assertIn("pages.y * position_map.size.height", PATCH)
-        self.assertIn("@@ -538,3 +538,7 @@", PATCH)
+        self.assertIn("@@ -538,3 +538,6 @@", PATCH)
         self.assertIn("f32::from(viewport_size.height) * pages.y", PATCH)
         self.assertIn("pages.x * viewport_size.width", PATCH)
         self.assertIn("pages.y * viewport_size.height", PATCH)

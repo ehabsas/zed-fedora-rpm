@@ -17,7 +17,7 @@
          };
 --- crates/editor/src/element/mouse.rs
 +++ crates/editor/src/element/mouse.rs
-@@ -538,3 +538,7 @@
+@@ -538,3 +538,6 @@
                                      point(lines.x * glyph_width, lines.y * line_height)
                                  }
 +                                gpui::ScrollDelta::Pages(pages) => {
