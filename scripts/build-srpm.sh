@@ -37,7 +37,7 @@ tar -xzf "${TOPDIR}/SOURCES/upstream-${VERSION}.tar.gz" -C "${TOPDIR}/BUILD/sour
 test -d "${TOPDIR}/BUILD/source/zed-${OBJECT_SHA}"
 mv "${TOPDIR}/BUILD/source/zed-${OBJECT_SHA}" "${TOPDIR}/BUILD/zed-${VERSION}"
 tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
-  -cf - -C "${TOPDIR}/BUILD" "zed-${VERSION}" | gzip -n > "${TOPDIR}/SOURCES/v${VERSION}.tar.gz"
+  -cf - -C "${TOPDIR}/BUILD" "zed-${VERSION}" | gzip -n > "${TOPDIR}/SOURCES/${UPSTREAM_TAG}.tar.gz"
 rm -rf "${TOPDIR}/BUILD/source" "${TOPDIR}/SOURCES/upstream-${VERSION}.tar.gz"
 PATCHES=(
   zed-editor-rtl-cursor.patch zed-editor-rtl-movement.patch
@@ -62,7 +62,7 @@ sed "s/^%global gpui_rtl_rev .*/%global gpui_rtl_rev ${GPUI_RTL_REV}/" /work/zed
 grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" "${SPEC_FILE}"
 (
   cd "${TOPDIR}/SOURCES"
-  sha256sum v"${VERSION}".tar.gz "${PATCHES[@]}" "${INTEGRATIONS[@]}" > /work/dist/zed-source-"${VERSION}".sha256
+  sha256sum "${UPSTREAM_TAG}.tar.gz" "${PATCHES[@]}" "${INTEGRATIONS[@]}" > /work/dist/zed-source-"${VERSION}".sha256
 )
 printf "%s\n" "${OBJECT_SHA}" > "/work/dist/zed-source-${VERSION}.commit"
 printf "%s\n" "${GPUI_RTL_REV}" > "/work/dist/zed-gpui-${VERSION}.commit"
