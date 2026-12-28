@@ -126,7 +126,7 @@ grep -Fq 'https://github.com/zed-industries/gpui' Cargo.toml
 grep -Fq 'ae352876787d0f3ec39592b7ba8fc6186eb4700e' Cargo.toml
 sed -i \
     -e 's#https://github.com/zed-industries/gpui#https://github.com/ehabsas/gpui#g' \
-    -e 's/72729192efec27c9f1072f5fba3c272dc38ee2fa/%{gpui_rtl_rev}/g' \
+    -e 's/ae352876787d0f3ec39592b7ba8fc6186eb4700e/%{gpui_rtl_rev}/g' \
     Cargo.toml Cargo.lock
 grep -Fq 'https://github.com/ehabsas/gpui' Cargo.toml
 grep -Fq 'https://github.com/ehabsas/gpui?rev=%{gpui_rtl_rev}#%{gpui_rtl_rev}' Cargo.lock
