@@ -9,7 +9,7 @@
 
 Name:           zed
 Version:        1.34.0
-Release:        33%{?dist}
+Release:        34%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -260,6 +260,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-34
+- Restore the Zed Cloud URL builder API required by Zed 1.34.0-pre in the GPUI RTL fork.
+- Keep the GPUI source pinned to main HEAD for each RC build.
+
 * Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-33
 - Update the RC source to Zed 1.34.0-pre, which uses GPUI 0.3.0.
 - Resolve the Arabic RTL GPUI fork from main HEAD for each RC build.
