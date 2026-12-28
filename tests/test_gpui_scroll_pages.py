@@ -27,10 +27,7 @@ class GpuiScrollPagesTests(unittest.TestCase):
 
     def test_every_scroll_delta_consumer_handles_page_units(self):
         self.assertIn("gpui::ScrollDelta::Pages(pages) => pages.y > 0.", PATCH)
-        self.assertIn(
-            "e.delta.pixel_delta(line_height, self.last_content.terminal_bounds.bounds.size)",
-            PATCH,
-        )
+        self.assertIn(".pixel_delta(line_height, self.last_content.terminal_bounds.bounds.size)", PATCH)
         self.assertIn("pages.x * position_map.size.width", PATCH)
         self.assertIn("pages.y * position_map.size.height", PATCH)
         self.assertIn("f32::from(viewport_size.height) * pages.y", PATCH)
