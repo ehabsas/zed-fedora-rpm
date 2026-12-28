@@ -46,7 +46,7 @@ jobs:
           [[ "${RC}" =~ ^[1-9][0-9]*$ ]]
           VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
           RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
-          GPUI_BRANCH="rtl/natural-text-direction"
+          GPUI_BRANCH="main"
           GPUI_REV="$(git ls-remote https://github.com/ehabsas/gpui.git "refs/heads/${GPUI_BRANCH}" | awk 'NR == 1 { print $1; exit }')"
           [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "${RELEASE}" =~ ^[0-9]+$ ]]
@@ -280,7 +280,7 @@ jobs:
           - Fedora 45
           - x86_64
           - Five installable binary RPM packages and the source RPM
-          - SHA256 checksums, build metadata, SPEC, applied patches, and pinned GPUI RTL revision
+          - SHA256 checksums, build metadata, SPEC, applied patches, and resolved GPUI main-branch revision
 
           ### Testing focus
           Please test Arabic shaping and diacritics, mixed Arabic/English text, cursor placement, visual left/right navigation, selection, and line wrapping.
