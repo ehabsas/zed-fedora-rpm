@@ -9,7 +9,7 @@
 
 Name:           zed
 Version:        1.34.0
-Release:        35%{?dist}
+Release:        36%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -120,6 +120,20 @@ patch --batch --forward -p0 < %{PATCH4}
 patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
 patch --batch --forward -p0 < %{PATCH12}
+
+# GPUI 0.3 adds page-based scroll deltas. This handler only needs the
+# direction of the scroll, so preserve the sign of the page delta.
+python3 - <<'PY'
+from pathlib import Path
+
+source = Path("crates/theme_settings/src/theme_settings.rs")
+content = source.read_text()
+old = "        ScrollDelta::Lines(lines) => lines.y,\n"
+new = old + "        ScrollDelta::Pages(pages) => pages.y,\n"
+if content.count(old) != 1:
+    raise SystemExit("Expected exactly one ScrollDelta::Lines match arm")
+source.write_text(content.replace(old, new))
+PY
 
 # Point every GPUI crate dependency at the tested Arabic RTL fork revision.
 grep -Fq 'https://github.com/zed-industries/gpui' Cargo.toml
@@ -260,6 +274,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-36
+- Handle GPUI page-based scroll deltas in the buffer font-size scroll handler.
+
 * Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-35
 - Restore the Zed API URL builder helpers required by Zed 1.34.0-pre.
 
