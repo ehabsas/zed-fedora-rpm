@@ -4,12 +4,12 @@
 %global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
 
 # Pinned to the GPUI fork revision validated by its complete CI suite.
-%global gpui_rtl_rev 4f7094bab1b09190fe80ecb37e29a52a575e1c83
+%global gpui_rtl_rev 435bc11bc91231007ac8929e0ec9a4658830d9c2
 %global upstream_tag v1.34.0-pre
 
 Name:           zed
 Version:        1.34.0
-Release:        38%{?dist}
+Release:        39%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -285,7 +285,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
-* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-38
+* Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-39
+- Pin the RC build to GPUI with the restored Zed Cloud query URL API.
+- Keep the Arabic RTL cursor and navigation fixes on the validated GPUI revision.
+
 - Pin the RC build to the GPUI revision validated by CI.
 - Handle page-based scroll deltas in terminal, editor, and image viewer input.
 - Convert page deltas using each scroll area's actual viewport size.
