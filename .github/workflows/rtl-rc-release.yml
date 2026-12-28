@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: zed-arabic-rtl-rc-fedora45-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   source:
