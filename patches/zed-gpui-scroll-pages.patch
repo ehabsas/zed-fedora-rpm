@@ -17,7 +17,7 @@
          };
 --- crates/editor/src/element/mouse.rs
 +++ crates/editor/src/element/mouse.rs
-@@ -536,4 +536,10 @@
+@@ -536,5 +536,11 @@
                                  gpui::ScrollDelta::Lines(lines) => {
                                      //Not trackpad
                                      point(lines.x * glyph_width, lines.y * line_height)
