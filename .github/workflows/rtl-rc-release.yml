@@ -64,12 +64,13 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
           RELEASE: ${{ steps.meta.outputs.release }}
           GITHUB_TOKEN: ${{ github.token }}
+          GPUI_RTL_REV: ${{ steps.meta.outputs.gpui_rev }}
         shell: bash
         run: |
           set -Eeuo pipefail
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" -w /work \
-            -e VERSION -e RELEASE -e GITHUB_TOKEN -e GPUI_RTL_REV="${GPUI_REV}" \
+            -e VERSION -e RELEASE -e GITHUB_TOKEN -e GPUI_RTL_REV \
             fedora:45 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
