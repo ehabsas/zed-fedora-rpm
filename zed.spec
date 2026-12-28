@@ -3,13 +3,13 @@
 # Keep bundled Zed libraries private; do not advertise them as system-wide providers.
 %global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
 
-# Resolved from ehabsas/gpui main HEAD at the start of each RC build.
-%global gpui_rtl_rev 0000000000000000000000000000000000000000
+# Pinned to the GPUI fork revision validated by its complete CI suite.
+%global gpui_rtl_rev 4f7094bab1b09190fe80ecb37e29a52a575e1c83
 %global upstream_tag v1.34.0-pre
 
 Name:           zed
 Version:        1.34.0
-Release:        37%{?dist}
+Release:        38%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -29,6 +29,7 @@ Patch4:         zed-cli-restore-window.patch
 Patch5:         zed-search-input-rtl.patch
 Patch6:         zed-editor-rtl-selection.patch
 Patch12:         zed-kawkab-font-defaults.patch
+Patch16:         zed-gpui-scroll-pages.patch
 
 ExclusiveArch:  x86_64 aarch64
 
@@ -120,6 +121,7 @@ patch --batch --forward -p0 < %{PATCH4}
 patch --batch --forward -p0 < %{PATCH5}
 patch --batch --forward -p0 < %{PATCH6}
 patch --batch --forward -p0 < %{PATCH12}
+patch --batch --forward -p0 < %{PATCH16}
 
 # GPUI 0.3 adds page-based scroll deltas. This handler only needs the
 # direction of the scroll, so preserve the sign of the page delta.
@@ -283,6 +285,11 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-38
+- Pin the RC build to the GPUI revision validated by CI.
+- Handle page-based scroll deltas in terminal, editor, and image viewer input.
+- Convert page deltas using each scroll area's actual viewport size.
+
 * Mon Dec 28 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-37
 - Handle GPUI page-based scroll deltas in Mermaid zoom handling.
 

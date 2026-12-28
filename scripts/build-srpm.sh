@@ -44,6 +44,7 @@ PATCHES=(
   zed-editor-rtl-navigation.patch markdown-preview-bidi-alignment.patch
   zed-cli-restore-window.patch zed-search-input-rtl.patch
   zed-editor-rtl-selection.patch zed-kawkab-font-defaults.patch
+  zed-gpui-scroll-pages.patch
 )
 for patch_file in "${PATCHES[@]}"; do
   install -m 0644 "/work/patches/${patch_file}" "${TOPDIR}/SOURCES/${patch_file}"
@@ -55,10 +56,18 @@ INTEGRATIONS=(
 for source_file in "${INTEGRATIONS[@]}"; do
   install -m 0644 "/work/packaging/${source_file}" "${TOPDIR}/SOURCES/${source_file}"
 done
-GPUI_RTL_REV="${GPUI_RTL_REV:?GPUI_RTL_REV must be resolved from the GPUI branch HEAD}"
-[[ "${GPUI_RTL_REV}" =~ ^[0-9a-f]{40}$ ]]
+SPEC_GPUI_RTL_REV="$(awk '$1 == "%global" && $2 == "gpui_rtl_rev" { print $3; exit }' /work/zed.spec)"
+if [[ ! "${SPEC_GPUI_RTL_REV}" =~ ^[0-9a-f]{40}$ || "${SPEC_GPUI_RTL_REV}" == "0000000000000000000000000000000000000000" ]]; then
+  echo "zed.spec must contain a valid, pinned GPUI revision" >&2
+  exit 1
+fi
+if [[ -n "${GPUI_RTL_REV:-}" && "${GPUI_RTL_REV}" != "${SPEC_GPUI_RTL_REV}" ]]; then
+  echo "GPUI_RTL_REV does not match the revision pinned in zed.spec" >&2
+  exit 1
+fi
+GPUI_RTL_REV="${SPEC_GPUI_RTL_REV}"
 SPEC_FILE="${TOPDIR}/SPECS/zed.spec"
-sed "s/^%global gpui_rtl_rev .*/%global gpui_rtl_rev ${GPUI_RTL_REV}/" /work/zed.spec > "${SPEC_FILE}"
+cp /work/zed.spec "${SPEC_FILE}"
 grep -Fq "%global gpui_rtl_rev ${GPUI_RTL_REV}" "${SPEC_FILE}"
 (
   cd "${TOPDIR}/SOURCES"

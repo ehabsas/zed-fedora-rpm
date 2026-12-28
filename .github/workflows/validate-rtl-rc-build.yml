@@ -1,0 +1,189 @@
+name: Validate Zed Arabic RTL RC build (Fedora 45)
+
+run-name: Validate Zed Arabic RTL RC build ${{ github.run_number }} (Fedora 45)
+
+on:
+  push:
+    branches:
+      - work/zed-rc-gpui-scroll-api
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zed-arabic-rtl-rc-fedora45-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Build Fedora 45 source RPM
+    outputs:
+      gpui_rev: ${{ steps.meta.outputs.gpui_rev }}
+    if: github.ref == 'refs/heads/work/zed-rc-gpui-scroll-api'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the selected RC branch commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Validate pinned GPUI scroll compatibility
+        run: python3 tests/test_gpui_scroll_pages.py
+
+      - name: Validate RC identity and package version
+        id: meta
+        env:
+          RC: ${{ github.run_number }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "${GITHUB_REF_NAME}" == "work/zed-rc-gpui-scroll-api" ]]
+          [[ "${RC}" =~ ^[1-9][0-9]*$ ]]
+          VERSION="$(awk '$1 == "Version:" { print $2; exit }' zed.spec)"
+          UPSTREAM_TAG="$(awk '$1 == "%global" && $2 == "upstream_tag" { print $3; exit }' zed.spec)"
+          RELEASE="$(awk '$1 == "Release:" { sub(/%.*$/, "", $2); print $2; exit }' zed.spec)"
+          GPUI_REV="$(awk '$1 == "%global" && $2 == "gpui_rtl_rev" { print $3; exit }' zed.spec)"
+          [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${UPSTREAM_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          [[ "${RELEASE}" =~ ^[0-9]+$ ]]
+          [[ "${GPUI_REV}" =~ ^[0-9a-f]{40}$ ]]
+          [[ "${GPUI_REV}" != "0000000000000000000000000000000000000000" ]]
+          {
+            echo "version=${VERSION}"
+            echo "upstream_tag=${UPSTREAM_TAG}"
+            echo "release=${RELEASE}"
+            echo "gpui_rev=${GPUI_REV}"
+            echo "rc=${RC}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Build and validate Fedora 45 SRPM
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE: ${{ steps.meta.outputs.release }}
+          UPSTREAM_TAG: ${{ steps.meta.outputs.upstream_tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GPUI_RTL_REV: ${{ steps.meta.outputs.gpui_rev }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" -w /work \
+            -e VERSION -e RELEASE -e UPSTREAM_TAG -e GITHUB_TOKEN -e GPUI_RTL_REV \
+            fedora:45 \
+            bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
+          test -s "dist/zed-${VERSION}-${RELEASE}.fc45.src.rpm"
+          test -s "dist/zed-source-${VERSION}.sha256"
+          test -s "dist/zed-source-${VERSION}.commit"
+          test -s "dist/zed-gpui-${VERSION}.commit"
+          grep -Fxq "${{ steps.meta.outputs.gpui_rev }}" "dist/zed-gpui-${VERSION}.commit"
+
+      - name: Upload validated Fedora 45 source RPM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zed-rtl-rc-${{ steps.meta.outputs.rc }}-source-fedora-45
+          path: |
+            dist/zed-*.fc45.src.rpm
+            dist/zed-source-*.sha256
+            dist/zed-source-*.commit
+            dist/zed-gpui-*.commit
+          if-no-files-found: error
+          retention-days: 14
+
+  binary:
+    name: Build Fedora 45 ${{ matrix.arch }} RPMs
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: fedora:45
+    steps:
+      - name: Download the validated Fedora 45 source RPM
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: zed-rtl-rc-${{ github.run_number }}-source-fedora-45
+          path: /tmp/zed-source
+
+      - name: Build and validate all five binary RPM packages
+        env:
+          ARCH: ${{ matrix.arch }}
+          RC: ${{ github.run_number }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="${GITHUB_WORKSPACE}/rpms"
+          RPM_TOPDIR="$(rpm --eval '%{_topdir}')"
+          install -d "${OUT}" "${RPM_TOPDIR}"
+          dnf -y install dnf-plugins-core rpm-build
+          SRPM="$(find /tmp/zed-source -maxdepth 1 -type f -name '*.src.rpm' -print -quit)"
+          test -s "${SRPM}"
+          VERSION="$(rpm -qp --qf '%{VERSION}' "${SRPM}")"
+          RELEASE="$(rpm -qp --qf '%{RELEASE}' "${SRPM}")"
+          dnf -y builddep "${SRPM}"
+          rpmbuild --rebuild "${SRPM}"
+
+          mapfile -t RPMS < <(find "${RPM_TOPDIR}/RPMS" -type f -name 'zed-*.rpm' -size +0c | sort)
+          EXPECTED_NAMES=(zed zed-nautilus zed-caja zed-nemo zed-dolphin)
+          if [[ "${#RPMS[@]}" -ne "${#EXPECTED_NAMES[@]}" ]]; then
+            echo "::error::Expected ${#EXPECTED_NAMES[@]} Zed RPM packages; found ${#RPMS[@]} under ${RPM_TOPDIR}/RPMS"
+            find "${RPM_TOPDIR}/RPMS" -type f -print || true
+            exit 1
+          fi
+
+          ZED_SOURCE_COMMIT="$(cat "/tmp/zed-source/zed-source-${VERSION}.commit")"
+          GPUI_SOURCE_COMMIT="$(cat "/tmp/zed-source/zed-gpui-${VERSION}.commit")"
+          : > "${OUT}/BUILDINFO"
+          declare -A FOUND_NAMES=()
+          for RPM in "${RPMS[@]}"; do
+            rpm -K --nosignature "${RPM}"
+            read -r NAME RPM_VERSION RPM_RELEASE RPM_ARCH < <(
+              rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "${RPM}"
+            )
+            [[ "${RPM_VERSION}" == "${VERSION}" ]]
+            [[ "${RPM_ARCH}" == "${ARCH}" ]]
+            [[ "${RPM_RELEASE}" == *".fc45" ]]
+            case " ${EXPECTED_NAMES[*]} " in
+              *" ${NAME} "*) ;;
+              *) echo "::error::Unexpected binary package name: ${NAME}"; exit 1 ;;
+            esac
+            [[ -z "${FOUND_NAMES[${NAME}]:-}" ]] || {
+              echo "::error::Duplicate binary package name: ${NAME}"
+              exit 1
+            }
+            FOUND_NAMES["${NAME}"]=1
+            install -m 0644 "${RPM}" "${OUT}/"
+            printf '%s %s %s %s\n' "${NAME}" "${RPM_VERSION}" "${RPM_RELEASE}" "${RPM_ARCH}" >> "${OUT}/BUILDINFO"
+          done
+
+          for NAME in "${EXPECTED_NAMES[@]}"; do
+            [[ -n "${FOUND_NAMES[${NAME}]:-}" ]] || {
+              echo "::error::Missing expected binary package: ${NAME}"
+              exit 1
+            }
+          done
+
+          {
+            printf 'RC: %s\n' "${RC}"
+            printf 'Fedora: 45\nArchitecture: %s\n' "${ARCH}"
+            printf 'Zed source commit: %s\n' "${ZED_SOURCE_COMMIT}"
+            printf 'GPUI RTL fork commit: %s\n' "${GPUI_SOURCE_COMMIT}"
+          } >> "${OUT}/BUILDINFO"
+          install -m 0644 "/tmp/zed-source/zed-source-${VERSION}.sha256" "${OUT}/"
+          install -m 0644 "/tmp/zed-source/zed-source-${VERSION}.commit" "${OUT}/"
+          install -m 0644 "/tmp/zed-source/zed-gpui-${VERSION}.commit" "${OUT}/"
+          sha256sum "${OUT}"/zed-*.rpm > "${OUT}/SHA256SUMS"
+
+      - name: Upload Fedora 45 installable RPM artifacts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zed-rtl-rc-${{ github.run_number }}-fedora-45-${{ matrix.arch }}
+          path: rpms/*
+          if-no-files-found: error
+          retention-days: 14
+
+

@@ -1,0 +1,58 @@
+--- crates/terminal/src/terminal.rs
++++ crates/terminal/src/terminal.rs
+@@ -2965,1 +2965,5 @@
+-                self.scroll_px += e.delta.pixel_delta(line_height).y * scroll_multiplier;
++                self.scroll_px += e
++                    .delta
++                    .pixel_delta(line_height, self.last_content.terminal_bounds.bounds.size)
++                    .y
++                    * scroll_multiplier;
+--- crates/terminal/src/mappings/mouse.rs
++++ crates/terminal/src/mappings/mouse.rs
+@@ -62,4 +62,5 @@
+         let is_positive = match e.delta {
+             gpui::ScrollDelta::Pixels(pixels) => pixels.y > px(0.),
+             gpui::ScrollDelta::Lines(lines) => lines.y > 0.,
++            gpui::ScrollDelta::Pages(pages) => pages.y > 0.,
+         };
+--- crates/editor/src/element/mouse.rs
++++ crates/editor/src/element/mouse.rs
+@@ -536,4 +536,10 @@
+                                 gpui::ScrollDelta::Lines(lines) => {
+                                     //Not trackpad
+                                     point(lines.x * glyph_width, lines.y * line_height)
+                                 }
++                                gpui::ScrollDelta::Pages(pages) => {
++                                    point(
++                                        pages.x * position_map.size.width,
++                                        pages.y * position_map.size.height,
++                                    )
++                                }
+                             };
+--- crates/image_viewer/src/image_viewer.rs
++++ crates/image_viewer/src/image_viewer.rs
+@@ -303,3 +303,8 @@
+-        _window: &mut Window,
++        window: &mut Window,
+         cx: &mut Context<Self>,
+     ) {
++        let viewport_size = self
++            .container_bounds
++            .as_ref()
++            .map(|bounds| bounds.size)
++            .unwrap_or_else(|| window.viewport_size());
+@@ -307,4 +312,5 @@
+             let delta: f32 = match event.delta {
+                 ScrollDelta::Pixels(pixels) => pixels.y.into(),
+                 ScrollDelta::Lines(lines) => lines.y * SCROLL_LINE_MULTIPLIER,
++                ScrollDelta::Pages(pages) => f32::from(viewport_size.height) * pages.y,
+             };
+@@ -318,4 +324,8 @@
+             let delta = match event.delta {
+                 ScrollDelta::Pixels(pixels) => pixels,
+                 ScrollDelta::Lines(lines) => lines.map(|d| px(d * SCROLL_LINE_MULTIPLIER)),
++                ScrollDelta::Pages(pages) => point(
++                    pages.x * viewport_size.width,
++                    pages.y * viewport_size.height,
++                ),
+             };
