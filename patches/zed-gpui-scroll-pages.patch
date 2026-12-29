@@ -57,3 +57,22 @@
 -            let delta = evt.delta.pixel_delta(window.line_height());
 +            let viewport_size = view_state.scroll_handle.viewport().size;
 +            let delta = evt.delta.pixel_delta(window.line_height(), viewport_size);
+--- crates/project_panel/src/project_panel.rs
++++ crates/project_panel/src/project_panel.rs
+@@ -8031,1 +8031,2 @@
+-                                        let delta = event.delta.pixel_delta(window.line_height());
++                                        let viewport_size = base_handle.viewport().size;
++                                        let delta = event.delta.pixel_delta(window.line_height(), viewport_size);
+--- crates/keymap_editor/src/keymap_editor.rs
++++ crates/keymap_editor/src/keymap_editor.rs
+@@ -20,1 +20,1 @@
+-    FocusHandle, Focusable, Global, IsZero,
++    FocusHandle, Focusable, Global, IsZero, ScrollDelta,
+@@ -2382,1 +2382,7 @@
+-                if !event.delta.pixel_delta(px(1.)).y.is_zero() {
++                let has_vertical_delta = match &event.delta {
++                    ScrollDelta::Pixels(delta) => !delta.y.is_zero(),
++                    ScrollDelta::Lines(delta) => delta.y != 0.,
++                    ScrollDelta::Pages(delta) => delta.y != 0.,
++                };
++                if has_vertical_delta {
