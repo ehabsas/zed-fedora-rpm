@@ -36,6 +36,16 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertIn("pages.x * viewport_size.width", PATCH)
         self.assertIn("pages.y * viewport_size.height", PATCH)
 
+    def test_fedora_prep_python_transforms_share_one_valid_heredoc(self):
+        self.assertEqual(SPEC.count("python3 - <<'PY'"), 1)
+        self.assertEqual(len(re.findall(r"(?m)^PY$", SPEC)), 1)
+        self.assertRegex(
+            SPEC,
+            r"(?s)python3 - <<'PY'.*?crates/theme_settings/src/theme_settings.py.*?"
+            r"crates/markdown/src/mermaid.py.*?"
+            r"crates/livekit_client/src/livekit_client/playback.py.*?^PY$",
+        )
+
     def test_fedora_prep_removes_the_obsolete_macos_app_nap_call(self):
         self.assertIn("crates/livekit_client/src/livekit_client/playback.rs", SPEC)
         self.assertIn("executor.prevent_app_nap", SPEC)

@@ -9,7 +9,7 @@
 
 Name:           zed
 Version:        1.34.0
-Release:        40%{?dist}
+Release:        41%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -144,7 +144,6 @@ new = "        ScrollDelta::Pages(pages) => pages.y,\n" + old
 if content.count(old) != 1:
     raise SystemExit("Expected exactly one Mermaid pixel scroll match arm")
 source.write_text(content.replace(old, new))
-PY
 
 # GPUI moved App Nap prevention from BackgroundExecutor to App. The Fedora
 # build targets Linux, where App Nap does not exist, so omit the macOS-only
@@ -299,6 +298,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-41
+- Keep all Fedora source transforms inside one valid Python heredoc.
+- Fix the SRPM %prep shell syntax failure.
+
 * Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-40
 - Remove the obsolete macOS App Nap guard from the Fedora-only Linux build.
 - Keep audio playback scheduling unchanged on Linux.
