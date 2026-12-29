@@ -48,7 +48,7 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertIn("ScrollDelta::Pixels(delta) => !delta.y.is_zero()", PATCH)
         self.assertIn("ScrollDelta::Lines(delta) => delta.y != 0.", PATCH)
         self.assertIn("ScrollDelta::Pages(delta) => delta.y != 0.", PATCH)
-        self.assertIn("@@ -2382,1 +2382,7 @@", PATCH)
+        self.assertIn("@@ -2382,1 +2382,6 @@", PATCH)
 
     def test_fedora_prep_python_transforms_share_one_valid_heredoc(self):
         self.assertEqual(SPEC.count("python3 - <<'PY'"), 1)

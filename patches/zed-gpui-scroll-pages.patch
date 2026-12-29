@@ -68,7 +68,7 @@
 @@ -20,1 +20,1 @@
 -    FocusHandle, Focusable, Global, IsZero,
 +    FocusHandle, Focusable, Global, IsZero, ScrollDelta,
-@@ -2382,1 +2382,7 @@
+@@ -2382,1 +2382,6 @@
 -                if !event.delta.pixel_delta(px(1.)).y.is_zero() {
 +                let has_vertical_delta = match &event.delta {
 +                    ScrollDelta::Pixels(delta) => !delta.y.is_zero(),
