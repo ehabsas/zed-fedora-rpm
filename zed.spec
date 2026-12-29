@@ -151,12 +151,12 @@ PY
 # activity guard instead of calling an API unavailable in the pinned GPUI.
 source = Path("crates/livekit_client/src/livekit_client/playback.rs")
 content = source.read_text()
-old = '        let _app_nap_guard = executor.prevent_app_nap("Audio playback in progress");\\n'
+old = '        let _app_nap_guard = executor.prevent_app_nap("Audio playback in progress");\n'
 if content.count(old) != 1:
     raise SystemExit("Expected exactly one obsolete BackgroundExecutor::prevent_app_nap call")
 source.write_text(content.replace(
     old,
-    "        // App Nap is a macOS-only concern; Fedora builds target Linux.\\n",
+    "        // App Nap is a macOS-only concern; Fedora builds target Linux.\n",
 ))
 PY
 
