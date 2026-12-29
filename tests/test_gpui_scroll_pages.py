@@ -39,12 +39,15 @@ class GpuiScrollPagesTests(unittest.TestCase):
     def test_fedora_prep_python_transforms_share_one_valid_heredoc(self):
         self.assertEqual(SPEC.count("python3 - <<'PY'"), 1)
         self.assertEqual(len(re.findall(r"(?m)^PY$", SPEC)), 1)
-        self.assertRegex(
-            SPEC,
-            r"(?sm)python3 - <<'PY'.*?crates/theme_settings/src/theme_settings.rs.*?"
-            r"crates/markdown/src/mermaid.rs.*?"
-            r"crates/livekit_client/src/livekit_client/playback.rs.*?^PY$",
-        )
+        heredoc_start = SPEC.index("python3 - <<'PY'")
+        heredoc_end = SPEC.index("\\nPY\\n", heredoc_start)
+        heredoc = SPEC[heredoc_start:heredoc_end]
+        for source_path in (
+            "crates/theme_settings/src/theme_settings.rs",
+            "crates/markdown/src/mermaid.rs",
+            "crates/livekit_client/src/livekit_client/playback.rs",
+        ):
+            self.assertIn(source_path, heredoc)
 
     def test_fedora_prep_removes_the_obsolete_macos_app_nap_call(self):
         self.assertIn("crates/livekit_client/src/livekit_client/playback.rs", SPEC)
