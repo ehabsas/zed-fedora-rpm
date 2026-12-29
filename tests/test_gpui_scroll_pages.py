@@ -40,7 +40,7 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertEqual(SPEC.count("python3 - <<'PY'"), 1)
         self.assertEqual(len(re.findall(r"(?m)^PY$", SPEC)), 1)
         heredoc_start = SPEC.index("python3 - <<'PY'")
-        heredoc_end = SPEC.index("\\nPY\\n", heredoc_start)
+        heredoc_end = SPEC.index("\nPY\n", heredoc_start)
         heredoc = SPEC[heredoc_start:heredoc_end]
         for source_path in (
             "crates/theme_settings/src/theme_settings.rs",
