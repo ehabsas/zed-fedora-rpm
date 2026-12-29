@@ -9,7 +9,7 @@
 
 Name:           zed
 Version:        1.34.0
-Release:        42%{?dist}
+Release:        43%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -298,6 +298,11 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+%changelog
+* Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-43
+- Pass the Git graph viewport size to GPUI scroll delta conversion.
+- Adapt the REPL dispatcher to GPUI's BackgroundExecutor API.
+
 * Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-42
 - Pass the project panel viewport size to GPUI scroll delta conversion.
 - Detect keymap editor scroll activity across pixel, line, and page units.
