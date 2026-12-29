@@ -56,7 +56,8 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertIn("executor: gpui::BackgroundExecutor", PATCH)
         self.assertIn("executor.timer(duration).await", PATCH)
         self.assertIn("cx.background_executor().clone()", PATCH)
-        self.assertNotIn("cx.background_executor().dispatcher()", PATCH)
+        self.assertIn("-        dispatcher: cx.background_executor().dispatcher().clone(),", PATCH)
+        self.assertIn("+        executor: cx.background_executor().clone(),", PATCH)
         self.assertIn("@@ -2382,1 +2382,6 @@", PATCH)
 
     def test_scroll_patch_hunk_line_counts_are_valid(self):
