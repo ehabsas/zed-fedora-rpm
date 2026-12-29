@@ -59,6 +59,29 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertNotIn("cx.background_executor().dispatcher()", PATCH)
         self.assertIn("@@ -2382,1 +2382,6 @@", PATCH)
 
+    def test_scroll_patch_hunk_line_counts_are_valid(self):
+        lines = PATCH.splitlines()
+        for index, line in enumerate(lines):
+            match = re.match(
+                r"^@@ -([0-9]+)(?:,([0-9]+))? \\+([0-9]+)(?:,([0-9]+))? @@",
+                line,
+            )
+            if not match:
+                continue
+            old_expected = int(match.group(2) or "1")
+            new_expected = int(match.group(4) or "1")
+            old_actual = 0
+            new_actual = 0
+            for patch_line in lines[index + 1:]:
+                if patch_line.startswith("@@ ") or patch_line.startswith("--- "):
+                    break
+                if patch_line.startswith((" ", "-")):
+                    old_actual += 1
+                if patch_line.startswith((" ", "+")):
+                    new_actual += 1
+            self.assertEqual(old_actual, old_expected, line)
+            self.assertEqual(new_actual, new_expected, line)
+
     def test_fedora_prep_python_transforms_share_one_valid_heredoc(self):
         self.assertEqual(SPEC.count("python3 - <<'PY'"), 1)
         self.assertEqual(len(re.findall(r"(?m)^PY$", SPEC)), 1)
