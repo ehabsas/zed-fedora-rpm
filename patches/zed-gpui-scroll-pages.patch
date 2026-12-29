@@ -51,3 +51,9 @@
 +                    pages.y * viewport_size.height,
 +                ),
              };
+--- crates/debugger_ui/src/session/running/memory_view.rs
++++ crates/debugger_ui/src/session/running/memory_view.rs
+@@ -236,1 +236,2 @@
+-            let delta = evt.delta.pixel_delta(window.line_height());
++            let viewport_size = view_state.scroll_handle.viewport().size;
++            let delta = evt.delta.pixel_delta(window.line_height(), viewport_size);

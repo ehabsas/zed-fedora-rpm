@@ -35,6 +35,11 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertIn("f32::from(viewport_size.height) * pages.y", PATCH)
         self.assertIn("pages.x * viewport_size.width", PATCH)
         self.assertIn("pages.y * viewport_size.height", PATCH)
+        self.assertIn("view_state.scroll_handle.viewport().size", PATCH)
+        self.assertIn(
+            "evt.delta.pixel_delta(window.line_height(), viewport_size)",
+            PATCH,
+        )
 
     def test_fedora_prep_python_transforms_share_one_valid_heredoc(self):
         self.assertEqual(SPEC.count("python3 - <<'PY'"), 1)
