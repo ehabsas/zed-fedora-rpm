@@ -211,14 +211,14 @@ BUNDLE="target/release/zed-linux-$(uname -m).tar.gz"
 test -s "${BUNDLE}"
 # Zed v1.34.0-pre gates automatic polling on the compile-time/runtime explanation.
 # Require the package-manager message to be embedded in the final application.
-tar -xOf "${BUNDLE}" zed.app/libexec/zed-editor | strings | \
+tar -xOf "${BUNDLE}" zed-preview.app/libexec/zed-editor | strings | \
     grep -Fq "Zed is managed by RPM. Update it with DNF."
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
-    grep -qx 'zed.app/bin/zed'
+    grep -qx 'zed-preview.app/bin/zed'
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
-    grep -qx 'zed.app/libexec/zed-editor'
+    grep -qx 'zed-preview.app/libexec/zed-editor'
 tar -tzf "target/release/zed-linux-$(uname -m).tar.gz" | \
-    grep -qx 'zed.app/licenses.md'
+    grep -qx 'zed-preview.app/licenses.md'
 
 %install
 install -d "%{buildroot}%{_bindir}"
@@ -234,9 +234,9 @@ patchelf --set-rpath '$ORIGIN/../lib' \
 ln -s "../%{_lib}/zed/bin/zed" "%{buildroot}%{_bindir}/zed"
 
 install -Dpm 0755 \
-    "%{buildroot}%{_libdir}/zed/share/applications/dev.zed.Zed.desktop" \
-    "%{buildroot}%{_datadir}/applications/dev.zed.Zed.desktop"
-desktop-file-validate "%{buildroot}%{_datadir}/applications/dev.zed.Zed.desktop"
+    "%{buildroot}%{_libdir}/zed/share/applications/dev.zed.Zed-Preview.desktop" \
+    "%{buildroot}%{_datadir}/applications/dev.zed.Zed-Preview.desktop"
+desktop-file-validate "%{buildroot}%{_datadir}/applications/dev.zed.Zed-Preview.desktop"
 install -Dpm 0644 \
     "%{buildroot}%{_libdir}/zed/share/icons/hicolor/512x512/apps/zed.png" \
     "%{buildroot}%{_datadir}/icons/hicolor/512x512/apps/zed.png"
@@ -275,7 +275,7 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %license %{_licensedir}/zed/licenses.md
 %{_bindir}/zed
 %{_libdir}/zed/
-%{_datadir}/applications/dev.zed.Zed.desktop
+%{_datadir}/applications/dev.zed.Zed-Preview.desktop
 %{_datadir}/icons/hicolor/512x512/apps/zed.png
 %{_datadir}/icons/hicolor/1024x1024/apps/zed.png
 
