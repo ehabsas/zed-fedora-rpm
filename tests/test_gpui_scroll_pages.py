@@ -36,6 +36,12 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertIn("pages.x * viewport_size.width", PATCH)
         self.assertIn("pages.y * viewport_size.height", PATCH)
 
+    def test_fedora_prep_removes_the_obsolete_macos_app_nap_call(self):
+        self.assertIn("crates/livekit_client/src/livekit_client/playback.rs", SPEC)
+        self.assertIn("executor.prevent_app_nap", SPEC)
+        self.assertIn("App Nap is a macOS-only concern; Fedora builds target Linux.", SPEC)
+        self.assertIn("Expected exactly one obsolete BackgroundExecutor::prevent_app_nap call", SPEC)
+
     def test_existing_theme_and_mermaid_consumers_handle_pages(self):
         self.assertGreaterEqual(
             SPEC.count("ScrollDelta::Pages(pages) => pages.y"),
