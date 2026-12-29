@@ -9,7 +9,7 @@
 
 Name:           zed
 Version:        1.34.0
-Release:        39%{?dist}
+Release:        40%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -144,6 +144,20 @@ new = "        ScrollDelta::Pages(pages) => pages.y,\n" + old
 if content.count(old) != 1:
     raise SystemExit("Expected exactly one Mermaid pixel scroll match arm")
 source.write_text(content.replace(old, new))
+PY
+
+# GPUI moved App Nap prevention from BackgroundExecutor to App. The Fedora
+# build targets Linux, where App Nap does not exist, so omit the macOS-only
+# activity guard instead of calling an API unavailable in the pinned GPUI.
+source = Path("crates/livekit_client/src/livekit_client/playback.rs")
+content = source.read_text()
+old = '        let _app_nap_guard = executor.prevent_app_nap("Audio playback in progress");\\n'
+if content.count(old) != 1:
+    raise SystemExit("Expected exactly one obsolete BackgroundExecutor::prevent_app_nap call")
+source.write_text(content.replace(
+    old,
+    "        // App Nap is a macOS-only concern; Fedora builds target Linux.\\n",
+))
 PY
 
 # Point every GPUI crate dependency at the tested Arabic RTL fork revision.
@@ -285,6 +299,10 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-40
+- Remove the obsolete macOS App Nap guard from the Fedora-only Linux build.
+- Keep audio playback scheduling unchanged on Linux.
+
 * Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-39
 - Pin the RC build to GPUI with the restored Zed Cloud query URL API.
 - Keep the Arabic RTL cursor and navigation fixes on the validated GPUI revision.
