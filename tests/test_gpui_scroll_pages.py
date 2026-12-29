@@ -41,9 +41,9 @@ class GpuiScrollPagesTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^PY$", SPEC)), 1)
         self.assertRegex(
             SPEC,
-            r"(?s)python3 - <<'PY'.*?crates/theme_settings/src/theme_settings.py.*?"
-            r"crates/markdown/src/mermaid.py.*?"
-            r"crates/livekit_client/src/livekit_client/playback.py.*?^PY$",
+            r"(?s)python3 - <<'PY'.*?crates/theme_settings/src/theme_settings.rs.*?"
+            r"crates/markdown/src/mermaid.rs.*?"
+            r"crates/livekit_client/src/livekit_client/playback.rs.*?^PY$",
         )
 
     def test_fedora_prep_removes_the_obsolete_macos_app_nap_call(self):
