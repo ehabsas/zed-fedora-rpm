@@ -4,12 +4,12 @@
 %global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
 
 # Pinned to the GPUI fork revision validated by its complete CI suite.
-%global gpui_rtl_rev 435bc11bc91231007ac8929e0ec9a4658830d9c2
+%global gpui_rtl_rev a59a00654f3a6999e5291ea3ef631b9be59d41ce
 %global upstream_tag v1.34.0-pre
 
 Name:           zed
 Version:        1.34.0
-Release:        43%{?dist}
+Release:        44%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
 License:        GPL-3.0-or-later
@@ -299,9 +299,9 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 
 %changelog
 %changelog
-* Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-43
-- Pass the Git graph viewport size to GPUI scroll delta conversion.
-- Adapt the REPL dispatcher to GPUI's BackgroundExecutor API.
+* Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-44
+- Restore GPUI's additional window size constant required by Zed settings UI.
+- Keep the Git graph scroll and REPL dispatcher compatibility fixes.
 
 * Tue Dec 29 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.34.0-42
 - Pass the project panel viewport size to GPUI scroll delta conversion.
