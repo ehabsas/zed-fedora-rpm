@@ -63,7 +63,7 @@ class GpuiScrollPagesTests(unittest.TestCase):
         lines = PATCH.splitlines()
         for index, line in enumerate(lines):
             match = re.match(
-                r"^@@ -([0-9]+)(?:,([0-9]+))? \\+([0-9]+)(?:,([0-9]+))? @@",
+                r"^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@",
                 line,
             )
             if not match:
