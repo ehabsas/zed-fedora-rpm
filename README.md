@@ -2,9 +2,10 @@
 
 Native Fedora RPM packaging for [Zed](https://zed.dev), built from upstream source with Fedora-native RPM tooling.
 
-- **Upstream:** Zed `1.33.0` (current SPEC version)
-- **Fedora:** 44 and 45
-- **Architectures:** `x86_64` and `aarch64`
+- **Current development branch:** `work/zed-rc-gpui-scroll-api`
+- **Upstream RC:** Zed `1.34.0-pre` (RPM version `1.34.0-45`)
+- **Validated build target:** Fedora 45, `x86_64`
+- **Stable release automation:** Fedora 44/45, `x86_64` and `aarch64`
 - **COPR:** [ehabsas/zed](https://copr.fedorainfracloud.org/coprs/ehabsas/zed/)
 - **Packaging repository:** [ehabsas/zed-fedora-rpm](https://github.com/ehabsas/zed-fedora-rpm)
 
@@ -36,9 +37,9 @@ The main `zed` package is sufficient to run the editor. File-manager integration
 
 The package carries a set of Zed and GPUI patches for Arabic/right-to-left editing, including cursor placement, movement/navigation, selection, search input, Markdown preview bidi alignment, and WGPU glyph ordering/selection rendering.
 
-**Current test result:** the Arabic-language/RTL fixes have been tested on the maintainer's Fedora machine and are working as expected. The corresponding COPR build has also completed successfully. This confirms the packaging/build path and the tested Arabic behavior; it does not mean every remaining desktop issue is resolved.
+**Current development-branch test result:** the maintainer has confirmed successful installation and runtime testing on Fedora, including Arabic RTL behavior and scrolling. CI run [#27](https://github.com/ehabsas/zed-fedora-rpm/actions/runs/52536134205) also built and validated the Fedora 45 SRPM and all five binary RPM packages. These checks cover the tested Fedora environment; they are not a claim of exhaustive testing across every desktop or mixed-direction text scenario.
 
-GPUI remains Zed's pinned Cargo Git dependency. The build applies the GPUI patches to the exact GPUI checkout Cargo fetched, without rewriting Zed's Cargo workspace or lockfile. A separate pinned GPUI source archive is used to validate patch applicability during source preparation.
+GPUI remains a Cargo Git dependency pinned to the exact fork commit recorded in `%global gpui_rtl_rev`. During `%prep`, the SPEC redirects the Zed GPUI dependency to that fork and revision; Cargo then fetches the pinned source. The GPUI RTL implementation is carried by the fork revision itself. Zed-side compatibility changes, including page-based scroll handling, are applied as SPEC patches.
 
 ### Optional file-manager integrations
 
@@ -109,9 +110,9 @@ The build installs the required Rust toolchain and WebAssembly targets through r
 
 ### Known limitations and remaining bugs
 
-- The Arabic RTL changes have passed the maintainer's practical test on their Fedora machine. However, this is not a claim that every Fedora/Wayland desktop combination or every mixed-direction text scenario has been exhaustively tested. Broader GUI testing is still useful, especially for mixed Arabic/English paragraphs, cursor behavior, selection, and line wrapping.
-- The regular CI workflow validates workflow syntax, Python regression tests, shell syntax, SPEC parsing, license layout, and SRPM source preparation. It intentionally does **not** compile the full Zed binary on every push. Full Fedora/architecture builds are performed by the COPR release pipeline or the manually triggered RTL RC workflow.
-- RPMs published for the experimental RTL RC are unsigned; their SHA256 digests are checked. The stable COPR flow is separate.
+- The maintainer has confirmed practical installation and runtime tests, including RTL and scrolling. Coverage is not exhaustive across every Fedora desktop, Wayland compositor, or mixed-direction text case.
+- The general validation workflow runs workflow linting, Python regression tests, shell syntax checks, SPEC parsing, license-layout checks, and SRPM preparation. The development-branch RC workflow separately builds the Fedora 45 x86_64 SRPM and all five binary RPM packages.
+- Development-branch RC RPM artifacts are uploaded as workflow artifacts, not published as a GitHub Release or to COPR. Their SHA256 digests are generated and checked during the build.
 
 ## Release and build automation
 
@@ -134,7 +135,9 @@ If a COPR submission or chroot fails, inspect the per-chroot result and log link
 
 ### Experimental Arabic RTL release candidate
 
-The `Build and publish Zed Arabic RTL RC` workflow is manually triggered from `main`. It builds and validates one SRPM, rebuilds the binary RPMs natively for Fedora 44/45 on both architectures, verifies all five expected package names, and publishes the RPMs, SPEC, patches, build information, and checksums as a GitHub pre-release. It does not publish to COPR or change the stable release.
+The development branch `work/zed-rc-gpui-scroll-api` uses `validate-rtl-rc-build.yml`. A push to that branch builds a Fedora 45 SRPM, then rebuilds and validates all five binary RPM packages for x86_64. The resulting RPMs, source provenance, build information, and SHA256 checksums are uploaded as temporary workflow artifacts. This workflow does not publish a GitHub Release, submit to COPR, or modify the stable release.
+
+The separate `rtl-rc-release.yml` workflow is scoped to the legacy `rc/gpui-fedora45` branch and is not the validation path for the current development branch.
 
 ## Repository configuration
 

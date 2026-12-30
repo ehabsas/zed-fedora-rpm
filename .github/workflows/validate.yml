@@ -8,6 +8,7 @@ on:
       - automation/**
       - integration/**
       - feature/linux-arabic-rtl
+      - work/zed-rc-gpui-scroll-api
 
 permissions:
   contents: read

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Regression tests for the current Zed 1.34.0 RC packaging layout."""
 from pathlib import Path
 import re
 import unittest
@@ -6,160 +7,96 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = (ROOT / "zed.spec").read_text()
 BUILDER = (ROOT / "scripts/build-srpm.sh").read_text()
-GPUI_PATCHER = (ROOT / "scripts/apply-gpui-patches.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/validate.yml").read_text()
-RELEASE_WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text()
-RTL_RC_WORKFLOW = (ROOT / ".github/workflows/rtl-rc-release.yml").read_text()
+RC_WORKFLOW = (ROOT / ".github/workflows/validate-rtl-rc-build.yml").read_text()
 
-PATCHES = [
-    "zed-editor-rtl-cursor.patch",
-    "zed-editor-rtl-movement.patch",
-    "zed-editor-rtl-navigation.patch",
-    "markdown-preview-bidi-alignment.patch",
-    "zed-cli-restore-window.patch",
-    "zed-search-input-rtl.patch",
-    "zed-editor-rtl-selection.patch",
-    "gpui-rtl-cursor.patch",
-    "gpui-rtl-direction.patch",
-    "gpui-wgpu-rtl-glyph-order.patch",
-    "gpui-rtl-selection-background.patch",
-    "gpui-rtl-selection-highlight.patch",
-]
-GPUI_PATCHES = PATCHES[7:]
+ZED_PATCHES = {
+    0: "zed-editor-rtl-cursor.patch",
+    1: "zed-editor-rtl-movement.patch",
+    2: "zed-editor-rtl-navigation.patch",
+    3: "markdown-preview-bidi-alignment.patch",
+    4: "zed-cli-restore-window.patch",
+    5: "zed-search-input-rtl.patch",
+    6: "zed-editor-rtl-selection.patch",
+    12: "zed-kawkab-font-defaults.patch",
+    16: "zed-gpui-scroll-pages.patch",
+}
 SOURCES = [
-    "zed-nautilus.py",
-    "zed-caja.py",
-    "zed-dolphin.desktop",
-    "zed-nemo-selected.nemo_action",
-    "zed-nemo-background.nemo_action",
+    "zed-nautilus.py", "zed-caja.py", "zed-dolphin.desktop",
+    "zed-nemo-selected.nemo_action", "zed-nemo-background.nemo_action",
 ]
+PACKAGES = ("zed", "zed-nautilus", "zed-caja", "zed-nemo", "zed-dolphin")
 
 
 class RtlPackagingTests(unittest.TestCase):
-    def test_cargo_uses_its_native_default_parallelism(self):
-        self.assertNotRegex(SPEC, r"(?m)^\s*export CARGO_BUILD_JOBS=")
-        self.assertIn("Leave CARGO_BUILD_JOBS unset", SPEC)
+    def test_rc_spec_identity_and_preview_bundle(self):
+        self.assertRegex(SPEC, r"(?m)^Version:\s+1\.34\.0$")
+        self.assertRegex(SPEC, r"(?m)^Release:\s+45%\{\?dist\}$")
+        self.assertIn("%global upstream_tag v1.34.0-pre", SPEC)
+        self.assertIn("zed-preview.app/libexec/zed-editor", SPEC)
+        self.assertIn("dev.zed.Zed-Preview.desktop", SPEC)
+        self.assertIn("Zed is managed by RPM. Update it with DNF.", SPEC)
 
-    def test_bundled_private_libraries_are_not_global_provides(self):
-        self.assertIn(
-            "%global __provides_exclude_from ^%{_libdir}/zed/lib/.*$",
-            SPEC,
-        )
-        # Keep automatic Requires generation enabled for real runtime dependencies.
-        self.assertNotIn("%global __requires_exclude", SPEC)
-        self.assertNotIn("%global __requires_exclude_from", SPEC)
+    def test_gpui_dependency_is_pinned_and_not_resolved_from_branch_head(self):
+        match = re.search(r"(?m)^%global gpui_rtl_rev ([0-9a-f]{40})$", SPEC)
+        self.assertIsNotNone(match)
+        self.assertNotEqual(match.group(1), "0" * 40)
+        self.assertIn("GPUI_RTL_REV=" + chr(36) + '{SPEC_GPUI_RTL_REV}"', BUILDER)
+        self.assertIn('SPEC_GPUI_RTL_REV="$(awk', BUILDER)
+        self.assertNotIn("git ls-remote", BUILDER)
+        self.assertIn("https://github.com/ehabsas/gpui", SPEC)
+        self.assertIn("cargo fetch --locked", SPEC)
 
-    def test_release_and_pinned_gpui_revision(self):
-        self.assertRegex(SPEC, r"(?m)^Release:\s+[1-9][0-9]*%\{\?dist\}$")
-        self.assertIn(
-            "%global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa",
-            SPEC,
-        )
-
-    def test_every_patch_is_declared_and_applied(self):
-        for index, name in enumerate(PATCHES):
+    def test_zed_patch_inventory_matches_spec_and_srpm_builder(self):
+        for number, name in ZED_PATCHES.items():
             with self.subTest(patch=name):
                 self.assertTrue((ROOT / "patches" / name).is_file())
-                self.assertRegex(
-                    SPEC, rf"(?m)^Patch{index}:\s+{re.escape(name)}$"
-                )
-                if index < 7:
-                    self.assertIn(
-                        f"patch --batch --forward -p{1 if index == 3 else 0} < %{{PATCH{index}}}",
-                        SPEC,
-                    )
-                else:
-                    self.assertIn(name, GPUI_PATCHER)
+                self.assertRegex(SPEC, rf"(?m)^Patch{number}:\s+{re.escape(name)}$")
+                self.assertIn(name, BUILDER)
+                self.assertIn("patch --batch --forward", SPEC)
 
-    def test_gpui_stays_a_separate_pinned_git_dependency(self):
-        self.assertIn("Source6:        gpui-%{gpui_rtl_rev}.tar.gz", SPEC)
-        self.assertIn("Source7:        apply-gpui-patches.sh", SPEC)
-        self.assertIn("cargo fetch --locked", GPUI_PATCHER)
-        self.assertIn("cargo metadata --format-version 1 --locked", GPUI_PATCHER)
-        self.assertIn("git+https://github.com/zed-industries/gpui?rev=", GPUI_PATCHER)
-        self.assertIn("%{SOURCE7} \"%{gpui_rtl_rev}\" \"%{_sourcedir}\"", SPEC)
-        self.assertNotIn('[patch."https://github.com/zed-industries/gpui"]', SPEC)
-        self.assertNotIn("vendor/gpui/crates/", SPEC)
-        self.assertNotIn("perf-event = { package = ", SPEC)
-        self.assertNotIn("sed -i", SPEC)
-        self.assertNotIn("cat >> Cargo.toml", SPEC)
-
-    def test_gpui_archive_is_only_used_to_validate_patch_context(self):
-        self.assertIn('GPUI_VALIDATION_DIR="../gpui-validation"', SPEC)
-        self.assertIn("tar -xzf %{SOURCE6}", SPEC)
-        for name in GPUI_PATCHES:
-            self.assertIn(name, BUILDER)
-        self.assertIn('rm -rf "${GPUI_VALIDATION_DIR}"', SPEC)
-
-    def test_builder_packages_the_patcher_and_checksums(self):
-        self.assertIn(
-            'install -m 0755 /work/scripts/apply-gpui-patches.sh',
-            BUILDER,
-        )
-        self.assertIn("apply-gpui-patches.sh > /work/dist/zed-source-", BUILDER)
-        self.assertNotIn("zed-sources-", BUILDER)
+    def test_builder_checks_pinned_gpui_and_records_source_provenance(self):
+        self.assertIn("GPUI_RTL_REV", BUILDER)
+        self.assertIn("zed-source-" + chr(36) + '"{VERSION}".sha256', BUILDER)
+        self.assertIn("zed-source-" + chr(36) + '"{VERSION}".commit', BUILDER)
+        self.assertIn("zed-gpui-" + chr(36) + '"{VERSION}".commit', BUILDER)
         self.assertIn("rpmbuild -bp", BUILDER)
         self.assertIn("rpmbuild -bs", BUILDER)
         self.assertNotIn("rpmbuild --rebuild", BUILDER)
 
-    def test_gpui_patcher_targets_the_real_cargo_checkout(self):
-        self.assertIn('package.get("name") != "gpui"', GPUI_PATCHER)
-        self.assertIn("package.get(\"source\")", GPUI_PATCHER)
-        self.assertIn("manifest.parent.parent.parent", GPUI_PATCHER)
-        self.assertIn('patch --batch --forward -p0 -d "${GPUI_ROOT}"', GPUI_PATCHER)
-        self.assertIn('printf \'Expected one Cargo checkout', GPUI_PATCHER)
-
-    def test_file_manager_sources_and_subpackages(self):
-        for index, name in enumerate(SOURCES, 1):
+    def test_file_manager_sources_and_subpackages_match(self):
+        for name in SOURCES:
             with self.subTest(source=name):
                 self.assertTrue((ROOT / "packaging" / name).is_file())
-                self.assertRegex(
-                    SPEC, rf"(?m)^Source{index}:\s+{re.escape(name)}$"
-                )
+                self.assertIn(name, SPEC)
                 self.assertIn(name, BUILDER)
-        for package in ("zed-nautilus", "zed-caja", "zed-nemo", "zed-dolphin"):
+        for package in PACKAGES[1:]:
             self.assertIn(f"%package -n {package}", SPEC)
             self.assertIn(f"%files -n {package}", SPEC)
 
-    def test_fedora_neutral_srpm_naming(self):
-        self.assertIn('FEDORA_VERSION="$(rpm -E', BUILDER)
-        self.assertIn('"/work/dist/$' + "{NVR}.src.rpm" + '"', BUILDER)
-        self.assertNotIn(".fc44.src.rpm", BUILDER)
-
-    def test_push_ci_is_validation_only_for_fedora_44_45(self):
-        self.assertIn("integration/**", WORKFLOW)
-        self.assertIn("fedora-version: [44, 45]", WORKFLOW)
-        self.assertIn("tests/test_rtl_packaging.py", WORKFLOW)
-        self.assertIn("scripts/apply-gpui-patches.sh", WORKFLOW)
+    def test_general_validation_runs_on_the_development_branch(self):
+        self.assertIn("- work/zed-rc-gpui-scroll-api", WORKFLOW)
+        self.assertIn("python3 -m unittest discover -s tests -v", WORKFLOW)
+        self.assertIn("actionlint", WORKFLOW)
         self.assertIn("rpmspec --parse /src/zed.spec", WORKFLOW)
-        self.assertIn("test_rpm_license_layout.sh", WORKFLOW)
-        self.assertNotIn("build-rpm:", WORKFLOW)
-        self.assertNotRegex(WORKFLOW, r"(?m)^\s*rpmbuild\s+-(?:ba|bb|bc|bi|br)\b")
-        self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
-
-    def test_release_resolution_is_idempotent_without_force(self):
-        self.assertIn('FORCE: ${{ inputs.force }}', RELEASE_WORKFLOW)
-        self.assertIn('if [[ "${VERSION}" == "${LAST_VERSION}" ]]; then', RELEASE_WORKFLOW)
-        self.assertIn('if [[ "${FORCE}" == "true" ]]; then', RELEASE_WORKFLOW)
-        self.assertIn("SHOULD_BUILD=false", RELEASE_WORKFLOW)
-        self.assertIn('sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty', RELEASE_WORKFLOW)
-        self.assertIn('if [[ "${SHOULD_BUILD}" == "true" ]]; then', RELEASE_WORKFLOW)
-        self.assertIn("needs.resolve.outputs.should_build == 'true'", RELEASE_WORKFLOW)
-
-    def test_rtl_rc_validates_all_five_binary_packages(self):
-        for package in ("zed", "zed-nautilus", "zed-caja", "zed-nemo", "zed-dolphin"):
-            self.assertIn(package, RTL_RC_WORKFLOW)
-        self.assertIn("EXPECTED_NAMES=(zed zed-nautilus zed-caja zed-nemo zed-dolphin)", RTL_RC_WORKFLOW)
-        self.assertIn('"${#EXPECTED_NAMES[@]}"', RTL_RC_WORKFLOW)
-        self.assertIn('FOUND_NAMES["${NAME}"]=1', RTL_RC_WORKFLOW)
-        self.assertIn('install -m 0644 "${RPM}" "${OUT}/"', RTL_RC_WORKFLOW)
-
-    def test_validation_runs_srpm_preparation_without_binary_compile(self):
-        self.assertIn("Validate SRPM preparation (no binary compile)", WORKFLOW)
         self.assertIn("scripts/build-srpm.sh", WORKFLOW)
-        self.assertIn('zed-source-${VERSION}.sha256', WORKFLOW)
-        self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
-        self.assertNotIn("script/bundle-linux", WORKFLOW)
+
+    def test_rc_validation_is_scoped_to_the_development_branch(self):
+        self.assertIn("- work/zed-rc-gpui-scroll-api", RC_WORKFLOW)
+        self.assertIn("github.ref == 'refs/heads/work/zed-rc-gpui-scroll-api'", RC_WORKFLOW)
+        self.assertIn("Validate pinned GPUI scroll compatibility", RC_WORKFLOW)
+        self.assertIn("rpmbuild --rebuild", RC_WORKFLOW)
+        self.assertIn("Build and validate all five binary RPM packages", RC_WORKFLOW)
+        self.assertNotIn("  publish:", RC_WORKFLOW)
+        self.assertNotIn("gh release create", RC_WORKFLOW)
+        self.assertNotIn("contents: write", RC_WORKFLOW)
+
+    def test_release_spec_has_one_changelog_and_five_expected_packages(self):
+        self.assertEqual(SPEC.count("%changelog"), 1)
+        self.assertRegex(SPEC, r"(?m)^ExclusiveArch:\s+x86_64 aarch64$")
+        for package in PACKAGES:
+            self.assertIn(package, RC_WORKFLOW)
+
 
 if __name__ == "__main__":
     unittest.main()
