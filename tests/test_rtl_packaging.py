@@ -57,9 +57,9 @@ class RtlPackagingTests(unittest.TestCase):
 
     def test_builder_checks_pinned_gpui_and_records_source_provenance(self):
         self.assertIn("GPUI_RTL_REV", BUILDER)
-        self.assertIn("zed-source-" + chr(36) + '"{VERSION}".sha256', BUILDER)
-        self.assertIn("zed-source-" + chr(36) + '"{VERSION}".commit', BUILDER)
-        self.assertIn("zed-gpui-" + chr(36) + '"{VERSION}".commit', BUILDER)
+        self.assertIn("zed-source-" + chr(34) + chr(36) + '{VERSION}".sha256', BUILDER)
+        self.assertIn("zed-source-" + chr(34) + chr(36) + '{VERSION}".commit', BUILDER)
+        self.assertIn("zed-gpui-" + chr(34) + chr(36) + '{VERSION}".commit', BUILDER)
         self.assertIn("rpmbuild -bp", BUILDER)
         self.assertIn("rpmbuild -bs", BUILDER)
         self.assertNotIn("rpmbuild --rebuild", BUILDER)
