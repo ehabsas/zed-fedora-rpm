@@ -80,7 +80,7 @@ jobs:
           [[ "${UPSTREAM_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" -w /work \
-            -e GITHUB_TOKEN -e UPSTREAM_TAG \
+            -e GITHUB_TOKEN -e "UPSTREAM_TAG=${UPSTREAM_TAG}" \
             fedora:44 \
             bash /work/scripts/build-srpm.sh "${VERSION}" "${RELEASE}"
           test -s "dist/zed-${VERSION}-${RELEASE}.fc44.src.rpm"

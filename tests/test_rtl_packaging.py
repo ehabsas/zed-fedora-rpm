@@ -80,6 +80,7 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn("actionlint", WORKFLOW)
         self.assertIn("rpmspec --parse /src/zed.spec", WORKFLOW)
         self.assertIn("scripts/build-srpm.sh", WORKFLOW)
+        self.assertIn("UPSTREAM_TAG=" + chr(36) + "{UPSTREAM_TAG}", WORKFLOW)
 
     def test_rc_validation_is_scoped_to_the_development_branch(self):
         self.assertIn("- work/zed-rc-gpui-scroll-api", RC_WORKFLOW)
