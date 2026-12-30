@@ -146,7 +146,7 @@ jobs:
             )
             [[ "${RPM_VERSION}" == "${VERSION}" ]]
             [[ "${RPM_ARCH}" == "${ARCH}" ]]
-            [[ "${RPM_RELEASE}" == *".fc45" ]]
+            [[ "${RPM_RELEASE}" == "${RELEASE}" ]]
             case " ${EXPECTED_NAMES[*]} " in
               *" ${NAME} "*) ;;
               *) echo "::error::Unexpected binary package name: ${NAME}"; exit 1 ;;

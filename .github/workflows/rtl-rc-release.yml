@@ -151,7 +151,7 @@ jobs:
             )
             [[ "${RPM_VERSION}" == "${VERSION}" ]]
             [[ "${RPM_ARCH}" == "${ARCH}" ]]
-            [[ "${RPM_RELEASE}" == *".fc45" ]]
+            [[ "${RPM_RELEASE}" == "${RELEASE}" ]]
             case " ${EXPECTED_NAMES[*]} " in
               *" ${NAME} "*) ;;
               *) echo "::error::Unexpected binary package name: ${NAME}"; exit 1 ;;
@@ -235,7 +235,8 @@ jobs:
           done
           RPM_COUNT="$(find release-assets -maxdepth 1 -type f -name 'zed-*.fc45.x86_64.rpm' | wc -l)"
           [[ "${RPM_COUNT}" -eq "${#EXPECTED_NAMES[@]}" ]]
-          if find release-assets -maxdepth 1 -type f -name '*.aarch64.rpm' | grep -q .; then
+          UNEXPECTED_RPM="$(find release-assets -maxdepth 1 -type f -name '*.aarch64.rpm' -print -quit)"
+          if [[ -n "${UNEXPECTED_RPM}" ]]; then
             echo "::error::Unexpected non-x86_64 RPM found in RC release assets"
             exit 1
           fi
