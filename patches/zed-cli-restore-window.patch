@@ -1,20 +1,20 @@
 --- crates/zed/src/main.rs
 +++ crates/zed/src/main.rs
-@@ -1000,6 +1000,13 @@ pub(crate) fn open_startup_request(
-         let Some(requested) = cx.update(|cx| request.requested_paths(cx)) else {
-             request.open(app_state, cx);
+@@ -1024,6 +1024,13 @@ pub(crate) fn open_startup_request(
              return;
          };
-+
+ 
 +        // Explicit CLI paths should open on their own, without restoring the
 +        // previous session's windows alongside the requested project.
 +        if !requested.paths.is_empty() {
 +            request.open(app_state, cx);
 +            return;
 +        }
- 
++
          let mut requested = cx
-@@ -1159,7 +1159,6 @@ impl RequestedPaths {
+             .spawn({
+                 let fs = app_state.fs.clone();
+@@ -1159,7 +1166,6 @@ impl RequestedPaths {
              wsl,
              open_behavior,
              dev_container,
@@ -22,7 +22,7 @@
              cwd,
              ..
          } = request
-@@ -1202,7 +1201,6 @@ impl RequestedPaths {
+@@ -1202,7 +1208,6 @@ impl RequestedPaths {
              reuses_windows: !paths.is_empty()
                  && diff_paths.is_empty()
                  && !dev_container
@@ -30,7 +30,7 @@
                  && matches!(
                      open_behavior,
                      cli::OpenBehavior::Default | cli::OpenBehavior::ExistingWindow
-@@ -1219,14 +1217,13 @@ struct RequestedProject {
+@@ -1219,14 +1224,13 @@ struct RequestedProject {
  }
  
  impl RequestedProject {
@@ -47,7 +47,7 @@
          for path in &paths {
              if fs.is_dir(path).await {
                  joins_restored_windows = false;
-@@ -1249,9 +1246,7 @@ impl RequestedProject {
+@@ -1249,9 +1253,7 @@ impl RequestedProject {
          }
          let roots = resolved_paths(fs, roots).await;
          let outermost_roots = outermost_paths(&roots);
@@ -58,7 +58,7 @@
              return true;
          }
          PathList::new(&repository_paths(fs, &roots).await) == self.repositories
-@@ -1266,13 +1261,17 @@ impl RequestedProject {
+@@ -1266,13 +1268,17 @@ impl RequestedProject {
          if saved.location != SerializedWorkspaceLocation::Local {
              return None;
          }
@@ -78,7 +78,7 @@
                  project_groups.push(group);
              }
          }
-@@ -1281,6 +1280,30 @@ impl RequestedProject {
+@@ -1281,6 +1287,30 @@ impl RequestedProject {
      }
  }
  

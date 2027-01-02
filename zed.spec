@@ -4,13 +4,15 @@
 %global __provides_exclude_from ^%{_libdir}/zed/lib/.*$
 
 %global gpui_rtl_rev 72729192efec27c9f1072f5fba3c272dc38ee2fa
+%global rust_toolchain 1.100.0
+%global rustup_version 1.29.4
 
 Name:           zed
 Version:        1.33.0
-Release:        31%{?dist}
+Release:        32%{?dist}
 Packager:       Ehab El-Gedawy <ehabsas@gmail.com>
 Summary:        High-performance, multiplayer code editor
-License:        GPL-3.0-or-later
+License:        GPL-3.0-or-later AND Apache-2.0
 URL:            https://zed.dev/
 Source0:        https://github.com/zed-industries/zed/archive/refs/tags/v%{version}.tar.gz
 
@@ -116,15 +118,15 @@ Adds an optional Open in Zed service menu to the Dolphin file manager.
 %prep
 %autosetup -N -n zed-%{version}
 
-# Apply Zed patches in dependency order.
-patch --batch --forward -p0 < %{PATCH0}
-patch --batch --forward -p0 < %{PATCH1}
-patch --batch --forward -p0 < %{PATCH2}
-patch --batch --forward -p1 < %{PATCH3}
-patch --batch --forward -p0 < %{PATCH4}
-patch --batch --forward -p0 < %{PATCH5}
-patch --batch --forward -p0 < %{PATCH6}
-patch --batch --forward -p0 < %{PATCH12}
+# Apply Zed patches in dependency order. Zero fuzz keeps patch drift visible.
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH0}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH1}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH2}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH3}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH4}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH5}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH6}
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH12}
 
 # Validate GPUI patches against the exact upstream Git revision without
 # adding GPUI to Zed's Cargo workspace or rewriting Cargo.toml/Cargo.lock.
@@ -134,11 +136,11 @@ install -d "${GPUI_VALIDATION_DIR}"
 tar -xzf %{SOURCE6} -C "${GPUI_VALIDATION_DIR}" --strip-components=1
 (
     cd "${GPUI_VALIDATION_DIR}"
-    patch --batch --forward -p0 < %{PATCH7}
-    patch --batch --forward -p0 < %{PATCH8}
-    patch --batch --forward -p0 < %{PATCH9}
-    patch --batch --forward -p0 < %{PATCH10}
-    patch --batch --forward -p0 < %{PATCH11}
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH7}
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH8}
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH9}
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH10}
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 < %{PATCH11}
 )
 rm -rf "${GPUI_VALIDATION_DIR}"
 git init
@@ -156,10 +158,20 @@ export ZED_UPDATE_EXPLANATION="Zed is managed by RPM. Update it with DNF."
 export CC=/usr/bin/clang
 export LLD=/usr/bin/ld.lld
 
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --no-modify-path --default-toolchain none
+case "$(uname -m)" in
+    x86_64) RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 ;;
+    aarch64) RUSTUP_SHA256=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;;
+    *) echo "Unsupported architecture for rustup: $(uname -m)" >&2; exit 1 ;;
+esac
+curl --proto '=https' --tlsv1.2 --fail --location \
+    "https://static.rust-lang.org/rustup/archive/%{rustup_version}/$(uname -m)-unknown-linux-gnu/rustup-init" \
+    --output rustup-init
+printf '%s  rustup-init\n' "${RUSTUP_SHA256}" | sha256sum --check -
+chmod +x rustup-init
+./rustup-init -y --no-modify-path --default-toolchain none
+rm -f rustup-init
 
-rustup toolchain install 1.100.0 --profile minimal \
+rustup toolchain install %{rust_toolchain} --profile minimal \
     --component rustfmt --component clippy --component rust-analyzer --component rust-src \
     --target wasm32-wasip2 --target wasm32-unknown-unknown
 
@@ -264,6 +276,13 @@ rm -rf "%{buildroot}%{_libdir}/zed/share"
 %{_datadir}/kio/servicemenus/zed.desktop
 
 %changelog
+* Sat Jan 02 2027 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-32
+- Rebuild all patches against pinned upstream revisions and reject fuzz.
+- Fix startup delay caused by the blocking window restore wait.
+- Preserve changelog history across packaging releases of the same version.
+- Validate the pinned GPUI revision and Rust toolchain during SRPM preparation.
+- Update license metadata to include Apache-2.0 components.
+
 * Sun Dec 27 2026 Ehab El-Gedawy <ehabsas@gmail.com> - 1.33.0-31
 - Update Zed to 1.33.0.
 - Build and package the upstream release for Fedora.

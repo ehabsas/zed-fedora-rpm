@@ -1,6 +1,6 @@
 --- crates/editor/src/element.rs
 +++ crates/editor/src/element.rs
-@@ -1211,19 +1211,28 @@ impl EditorElement {
+@@ -1238,19 +1238,28 @@ impl EditorElement {
                          [cursor_position.row().minus(visible_display_row_range.start) as usize];
                      let cursor_column = cursor_position.column() as usize;
  
@@ -36,7 +36,7 @@
  
                      let is_cursor_in_redacted_range = redacted_ranges
                          .iter()
-@@ -1268,21 +1277,30 @@ impl EditorElement {
+@@ -1295,21 +1304,30 @@ impl EditorElement {
                                  cx.theme().colors().editor_background
                              };
  
@@ -81,7 +81,7 @@
                          }
                      }
  
-@@ -1332,6 +1350,7 @@ impl EditorElement {
+@@ -1324,6 +1342,7 @@ impl EditorElement {
                          line_height,
                          shape: selection.cursor_shape,
                          block_text,
@@ -89,7 +89,7 @@
                          cursor_name: None,
                          animated_corners: None,
                      };
-@@ -8285,6 +8304,67 @@ impl LineWithInvisibles {
+@@ -8482,6 +8501,67 @@ impl LineWithInvisibles {
          fragment_start_x
      }
  
@@ -157,7 +157,7 @@
      pub fn index_for_x(&self, x: Pixels) -> Option<usize> {
          let mut fragment_start_x = Pixels::ZERO;
          let mut fragment_start_index = 0;
-@@ -11015,6 +11095,7 @@ pub struct CursorLayout {
+@@ -11234,6 +11314,7 @@ pub struct CursorLayout {
      color: Hsla,
      shape: CursorShape,
      block_text: Option<ShapedLine>,
@@ -165,7 +165,7 @@
      cursor_name: Option<AnyElement>,
      animated_corners: Option<[gpui::Point<Pixels>; 4]>,
  }
-@@ -11042,6 +11123,7 @@ impl CursorLayout {
+@@ -11261,6 +11342,7 @@ impl CursorLayout {
              color,
              shape,
              block_text,
@@ -173,7 +173,7 @@
              cursor_name: None,
              animated_corners: None,
          }
-@@ -11145,16 +11227,19 @@ impl CursorLayout {
+@@ -11357,16 +11439,19 @@ impl CursorLayout {
          }
  
          if let Some(block_text) = &self.block_text {

@@ -106,6 +106,8 @@ The build installs the required Rust toolchain and WebAssembly targets through r
 - **Unwanted self-updates:** upstream automatic update polling is disabled so DNF remains the package update mechanism.
 - **Package splitting:** file-manager integrations are separate optional subpackages, so users of one file manager do not need the others.
 - **CLI window restoration:** launching `zed` without arguments restores the previous session normally; launching `zed /path/to/project` or `zed /path/to/file` opens the requested target without bringing unrelated previous-session windows along. Opening multiple Zed windows has been tested and is working.
+- **Startup delay from blocking restore:** the CLI restore patch no longer waits for every restored window before opening the requested startup target. Explicit paths open directly, while normal session restoration keeps upstream's bounded restore wait, avoiding a startup delay when restoration is slow.
+- **Patch drift:** all patches were regenerated against the pinned Zed and GPUI revisions, and source preparation now applies them with `--fuzz=0` so future upstream drift fails early instead of being silently accepted.
 
 ### Known limitations and remaining bugs
 
@@ -123,14 +125,14 @@ The scheduled release workflow checks upstream once per day; it can also be star
 2. Compare it with the latest published packaging release. Already-published versions are skipped unless `force` is explicitly enabled; older versions are not packaged as downgrades.
 3. Generate the upstream-derived RPM changelog and updated SPEC.
 4. Build one architecture-independent SRPM.
-5. Publish the SRPM and packaging/source metadata as a GitHub Release.
-6. Commit the generated SPEC update to `main`.
+5. Commit the generated SPEC update to `main`.
+6. Publish the SRPM and packaging/source metadata as a GitHub Release, pointing new release tags at that SPEC commit.
 7. Submit that same SRPM to COPR for Fedora 44/45 on `x86_64` and `aarch64`.
 8. Monitor all four COPR chroots until each reaches a terminal state. The release is marked successful only after all four builds pass.
 
-GitHub Releases for stable versions contain source/build artifacts and metadata (the SPEC, SRPM, upstream source checksum/commit information, changelog, BUILDINFO, and SHA256SUMS), **not binary RPMs**. Installable stable binary RPMs are published by COPR.
+GitHub Releases for stable versions contain source/build artifacts and metadata (the SPEC, SRPM, upstream source checksum/commit information, changelog, BUILDINFO, and SHA256SUMS), **not binary RPMs**. Installable stable binary RPMs are published by COPR. Changelog generation keeps earlier packaging releases of the same upstream version while still refusing to duplicate an exact NVR.
 
-If a COPR submission or chroot fails, inspect the per-chroot result and log links in the workflow output before retrying **Actions → Submit Zed SRPM to COPR** with the same version and the RPM Release number from the SRPM filename. Do not assume a failed submission means no COPR build was created.
+If a COPR submission or chroot fails, inspect the per-chroot result and log links in the workflow output first. If the failure happened before a COPR build was created (there is no `*-copr-build-submitted` marker in the release body), you can retry **Actions → Submit Zed SRPM to COPR** with the same version and the RPM Release number from the SRPM filename. Do not assume a failed submission means no COPR build was created: once a submission marker exists, the workflow deliberately refuses to resubmit the same SRPM. In that case reconcile the existing COPR build, or publish a new SRPM/release with an incremented RPM Release number.
 
 ### Experimental Arabic RTL release candidate
 

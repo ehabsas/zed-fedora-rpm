@@ -1,10 +1,19 @@
 --- crates/search/src/buffer_search.rs
 +++ crates/search/src/buffer_search.rs
-@@ -25,1 +25,2 @@
+@@ -22,7 +22,8 @@ use futures::channel::oneshot;
+ use gpui::{
+     App, ClickEvent, Context, Entity, EventEmitter, Focusable, InteractiveElement as _,
+     IntoElement, KeyContext, ParentElement as _, Render, ScrollHandle, Styled, Subscription, Task,
 -    TaskExt, WeakEntity, Window, div,
 +    TaskExt, TextAlign, TextDirection, TextStyleRefinement, WeakEntity, Window, div,
 +    natural_text_direction,
-@@ -67,1 +67,16 @@
+ };
+ use language::{Language, LanguageRegistry};
+ use project::{
+@@ -64,6 +65,21 @@ pub fn init(cx: &mut App) {
+         .detach();
+ }
+ 
 +fn update_search_input_direction(editor: &Entity<Editor>, cx: &mut Context<BufferSearchBar>) {
 +    let text = editor.read(cx).text(cx);
 +    let text_align = match natural_text_direction(&text) {
@@ -21,7 +30,9 @@
 +}
 +
  pub struct BufferSearchBar {
-@@ -1416,6 +1432,7 @@
+     query_editor: Entity<Editor>,
+     query_editor_focused: bool,
+@@ -1416,6 +1432,7 @@ impl BufferSearchBar {
              editor::EditorEvent::Focused => self.query_editor_focused = true,
              editor::EditorEvent::Blurred => self.query_editor_focused = false,
              editor::EditorEvent::Edited { .. } => {
@@ -29,7 +40,8 @@
                  self.smartcase(window, cx);
                  self.clear_matches(window, cx);
                  let search = self.update_matches(false, true, window, cx);
-@@ -1439,12 +1456,13 @@
+@@ -1438,13 +1455,14 @@ impl BufferSearchBar {
+ 
      fn on_replacement_editor_event(
          &mut self,
 -        _: Entity<Editor>,

@@ -1,14 +1,19 @@
---- a/crates/markdown/src/markdown.rs
-+++ b/crates/markdown/src/markdown.rs
-@@ -41,1 +41,1 @@
+--- crates/markdown/src/markdown.rs
++++ crates/markdown/src/markdown.rs
+@@ -38,7 +38,7 @@ use gpui::{
+     MouseEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, Stateful,
+     StrikethroughStyle, StyleRefinement, StyledImage, StyledText, Subscription, Task, TextAlign,
+     TextLayout, TextRun, TextStyle, TextStyleRefinement, UTF16Selection, WrappedLineLayout,
 -    actions, canvas, img, point, quad, relative, size,
 +    TextDirection, actions, canvas, img, natural_text_direction, point, quad, relative, size,
-@@ -2919,26 +2919,38 @@
-                         }
-                         MarkdownTag::Paragraph => {
+ };
+ use language::{
+     Bias, CharClassifier, Language, LanguageRegistry, OffsetUtf16, ResolvedHighlights, Rope,
+@@ -2921,7 +2921,13 @@ impl Element for MarkdownElement {
                              let text_align_override = builder
                                  .table
                                  .current_cell_alignment()
+-                                .and_then(alignment_to_text_align);
 +                                .and_then(alignment_to_text_align)
 +                                .or_else(|| {
 +                                    parsed_markdown
@@ -16,18 +21,14 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
--                                .and_then(alignment_to_text_align);
                              self.push_markdown_paragraph(
                                  &mut builder,
                                  range,
-                                 markdown_end,
-                                 text_align_override,
-                             );
-                         }
-                         MarkdownTag::Heading { level, .. } => {
+@@ -2933,7 +2939,13 @@ impl Element for MarkdownElement {
                              let text_align_override = builder
                                  .table
                                  .current_cell_alignment()
+-                                .and_then(alignment_to_text_align);
 +                                .and_then(alignment_to_text_align)
 +                                .or_else(|| {
 +                                    parsed_markdown
@@ -35,16 +36,13 @@
 +                                        .get(range.clone())
 +                                        .map(markdown_text_align)
 +                                });
--                                .and_then(alignment_to_text_align);
                              self.push_markdown_heading(
                                  &mut builder,
                                  *level,
-                                 range,
-                                 markdown_end,
-                                 text_align_override,
-                             );
-                         }
-@@ -10045,0 +10057,31 @@
+@@ -10042,3 +10054,34 @@ mod tests {
+         (324, "1. ```\n   foo\n   ```\n\n   bar\n", &["foo\n"]),
+     ];
+ }
 +/// Align each rendered Markdown text block using its first strong Unicode
 +/// directional character. Inline code is ignored so identifiers do not
 +/// determine the direction of their surrounding prose.

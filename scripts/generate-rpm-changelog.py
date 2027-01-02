@@ -24,17 +24,31 @@ def version_tuple(value: str):
 
 
 def github_json(url: str, token: str):
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Authorization": f"Bearer {token}",
-            "User-Agent": "zed-fedora-rpm-release",
-        },
-    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "zed-fedora-rpm-release",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
+
+
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+MONTHS = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+
+def rpm_changelog_date(moment: dt.datetime) -> str:
+    """Format an RPM changelog date without depending on the process locale."""
+    return (
+        f"{WEEKDAYS[moment.weekday()]} {MONTHS[moment.month - 1]} "
+        f"{moment.day:02d} {moment.year}"
+    )
 
 
 def escape_rpm_changelog(value: str) -> str:
@@ -85,7 +99,8 @@ def next_rpm_release(spec_text: str, target_version: str) -> int:
 
 
 def historical_changelog_entries(old: str, target_version: str) -> str:
-    """Keep older packaging history once; replace all entries for this target."""
+    """Keep all older packaging history once, including earlier releases of this version."""
+    del target_version
     entries = re.split(r"(?m)(?=^\* )", old.strip())
     kept = []
     seen = set()
@@ -96,8 +111,6 @@ def historical_changelog_entries(old: str, target_version: str) -> str:
         header = CHANGELOG_HEADER_RE.search(entry)
         if header:
             version, release = header.groups()
-            if version == target_version:
-                continue
             nvr = (version, release)
             if nvr in seen:
                 continue
@@ -164,7 +177,7 @@ def main():
 
     rpm_release = next_rpm_release(spec, args.version)
 
-    today = dt.datetime.now(dt.timezone.utc).strftime("%a %b %d %Y")
+    today = rpm_changelog_date(dt.datetime.now(dt.timezone.utc))
     lines = [
         f"* {today} Ehab El-Gedawy <ehabsas@gmail.com> - {args.version}-{rpm_release}",
         f"- Update Zed to {args.version}.",
