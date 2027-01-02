@@ -1,6 +1,6 @@
 --- crates/editor/src/element.rs
 +++ crates/editor/src/element.rs
-@@ -6712,7 +6712,7 @@
+@@ -6712,7 +6712,7 @@ impl EditorElement {
                      ..cmp::min(range.end.row().next_row(), end_row)
              };
  
@@ -9,7 +9,7 @@
                  color,
                  line_height: layout.position_map.line_height,
                  corner_radius,
-@@ -6764,7 +6764,64 @@
+@@ -6764,7 +6764,64 @@ impl EditorElement {
                      .collect(),
              };
  
@@ -75,7 +75,7 @@
          }
      }
  
-@@ -8508,6 +8565,50 @@
+@@ -8508,6 +8565,50 @@ impl LineWithInvisibles {
          Some(fragment_start_x + range.start..fragment_start_x + range.end)
      }
  

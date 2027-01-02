@@ -1,11 +1,29 @@
 --- assets/settings/default.json
 +++ assets/settings/default.json
-@@ -38,1 +38,1 @@
+@@ -35,7 +35,7 @@
+   // The name of a font to use for rendering text in the editor
+   // ".ZedMono" currently aliases to Lilex
+   // but this may change in the future.
 -  "buffer_font_family": ".ZedMono",
 +  "buffer_font_family": "Kawkab Mono",
-@@ -66,1 +66,1 @@
+   // Set the buffer text's font fallbacks, this will be merged with
+   // the platform's default fallbacks.
+   "buffer_font_fallbacks": null,
+@@ -63,7 +63,7 @@
+   // You can set this to ".SystemUIFont" to use the system font
+   // ".ZedSans" currently aliases to "IBM Plex Sans", but this may
+   // change in the future
 -  "ui_font_family": ".ZedSans",
 +  "ui_font_family": "Kawkab Mono",
-@@ -2271,1 +2271,1 @@
+   // Set the UI's font fallbacks, this will be merged with the platform's
+   // default font fallbacks.
+   "ui_font_fallbacks": null,
+@@ -2268,7 +2268,7 @@
+     // "font_size": 15,
+     // Set the terminal's font family. If this option is not included,
+     // the terminal will default to matching the buffer's font family.
 -    // "font_family": ".ZedMono",
 +    "font_family": "Kawkab Mono",
+     // Set the terminal's font fallbacks. If this option is not included,
+     // the terminal will default to matching the buffer's font fallbacks.
+     // This will be merged with the platform's default font fallbacks

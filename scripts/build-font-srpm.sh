@@ -3,6 +3,8 @@ set -Eeuo pipefail
 
 FONT_VERSION="0.501"
 FONT_RELEASE="1"
+FONT_ZIP_SHA256="11c06f57dddefaf0166d74caaa072865ab6ff8d34076e7ec5d2c20edda145666"
+FONT_OFL_SHA256="d0bb837bd4b170f869602be4ce7164bd692ff77a9842ade72c7f09fa013f79db"
 TOPDIR="/work/font-rpmbuild"
 mkdir -p "${TOPDIR}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} /work/dist
 
@@ -13,6 +15,10 @@ curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
 curl --proto '=https' --tlsv1.2 --fail --location --retry 3 --retry-all-errors \
   "https://raw.githubusercontent.com/aiaf/kawkab-mono/v${FONT_VERSION}/OFL.txt" \
   --output "${TOPDIR}/SOURCES/OFL.txt"
+
+printf '%s  %s\n' \
+  "${FONT_ZIP_SHA256}" "${TOPDIR}/SOURCES/kawkab-mono-${FONT_VERSION}.zip" \
+  "${FONT_OFL_SHA256}" "${TOPDIR}/SOURCES/OFL.txt" | sha256sum --check -
 
 unzip -t "${TOPDIR}/SOURCES/kawkab-mono-${FONT_VERSION}.zip"
 cp /work/packaging/kawkab-mono-fonts.spec "${TOPDIR}/SPECS/kawkab-mono-fonts.spec"

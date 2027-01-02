@@ -1,6 +1,6 @@
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
-@@ -290,6 +290,68 @@
+@@ -290,6 +290,68 @@ impl ShapedLine {
              .collect()
      }
  
@@ -69,10 +69,11 @@
      /// Paint the line of text to the window.
      pub fn paint(
          &self,
-@@ -1278,6 +1340,34 @@
+@@ -1277,6 +1339,34 @@ mod tests {
+         }
      }
  
-     #[test]
++    #[test]
 +    fn rtl_selection_ranges() {
 +        // alef, bet, gimel: two bytes each, drawn right to left.
 +        let line = make_shaped_line(
@@ -100,7 +101,6 @@
 +        );
 +    }
 +
-+    #[test]
+     #[test]
      fn test_caret_x_for_index() {
          let left_to_right = make_shaped_line("ab", &[(0, 0.), (1, 10.)], 20., &[]);
-         let right_to_left = make_shaped_line(

@@ -9,7 +9,7 @@
                  } else {
                      selection.start
                  };
-@@ -16,15 +16,15 @@ impl Editor {
+@@ -16,7 +16,7 @@ impl Editor {
  
      pub fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
          self.change_selections(Default::default(), window, cx, |s| {
@@ -18,7 +18,7 @@
          })
      }
  
-     pub fn move_right(&mut self, _: &MoveRight, window: &mut Window, cx: &mut Context<Self>) {
+@@ -24,7 +24,7 @@ impl Editor {
          self.change_selections(Default::default(), window, cx, |s| {
              s.move_with(&mut |map, selection| {
                  let cursor = if selection.is_empty() {

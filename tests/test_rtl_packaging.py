@@ -65,11 +65,18 @@ class RtlPackagingTests(unittest.TestCase):
                 )
                 if index < 7:
                     self.assertIn(
-                        f"patch --batch --forward -p{1 if index == 3 else 0} < %{{PATCH{index}}}",
+                        "patch --batch --forward --fuzz=0 --no-backup-if-mismatch "
+                        f"-p0 < %{{PATCH{index}}}",
                         SPEC,
                     )
                 else:
                     self.assertIn(name, GPUI_PATCHER)
+        for index in range(7, 12):
+            self.assertIn(
+                "patch --batch --forward --fuzz=0 --no-backup-if-mismatch "
+                f"-p0 < %{{PATCH{index}}}",
+                SPEC,
+            )
 
     def test_gpui_stays_a_separate_pinned_git_dependency(self):
         self.assertIn("Source6:        gpui-%{gpui_rtl_rev}.tar.gz", SPEC)
@@ -106,8 +113,43 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertIn('package.get("name") != "gpui"', GPUI_PATCHER)
         self.assertIn("package.get(\"source\")", GPUI_PATCHER)
         self.assertIn("manifest.parent.parent.parent", GPUI_PATCHER)
-        self.assertIn('patch --batch --forward -p0 -d "${GPUI_ROOT}"', GPUI_PATCHER)
+        self.assertIn(
+            'patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 -d "${GPUI_ROOT}"',
+            GPUI_PATCHER,
+        )
         self.assertIn('printf \'Expected one Cargo checkout', GPUI_PATCHER)
+
+    def test_pinned_revisions_are_validated_during_source_preparation(self):
+        self.assertIn("%global rust_toolchain 1.100.0", SPEC)
+        self.assertIn("rustup toolchain install %{rust_toolchain}", SPEC)
+        self.assertIn(
+            'awk \'$1 == "%global" && $2 == "gpui_rtl_rev"',
+            BUILDER,
+        )
+        self.assertIn(
+            'awk \'$1 == "%global" && $2 == "rust_toolchain"',
+            BUILDER,
+        )
+        self.assertIn("Cargo.lock pins GPUI", BUILDER)
+        self.assertIn("Upstream rust-toolchain.toml does not match", BUILDER)
+        self.assertNotIn('GPUI_RTL_REV="72729192efec27c9f1072f5fba3c272dc38ee2fa"', BUILDER)
+
+    def test_license_covers_apache_components(self):
+        self.assertIn("License:        GPL-3.0-or-later AND Apache-2.0", SPEC)
+
+    def test_rustup_install_is_version_and_checksum_pinned(self):
+        self.assertIn("%global rustup_version 1.29.4", SPEC)
+        self.assertIn(
+            "https://static.rust-lang.org/rustup/archive/%{rustup_version}/", SPEC
+        )
+        self.assertIn("sha256sum --check -", SPEC)
+        self.assertNotIn("sh.rustup.rs |", SPEC)
+
+    def test_container_images_are_digest_pinned(self):
+        for workflow in (WORKFLOW, RELEASE_WORKFLOW, RTL_RC_WORKFLOW):
+            self.assertNotRegex(workflow, r"fedora:(?:4[0-9])(?:\s|\\)")
+        self.assertIn("fedora:44@sha256:", WORKFLOW)
+        self.assertIn("fedora:44@sha256:", RTL_RC_WORKFLOW)
 
     def test_file_manager_sources_and_subpackages(self):
         for index, name in enumerate(SOURCES, 1):
@@ -128,6 +170,7 @@ class RtlPackagingTests(unittest.TestCase):
 
     def test_push_ci_is_validation_only_for_fedora_44_45(self):
         self.assertIn("integration/**", WORKFLOW)
+        self.assertIn("fix/**", WORKFLOW)
         self.assertIn("fedora-version: [44, 45]", WORKFLOW)
         self.assertIn("tests/test_rtl_packaging.py", WORKFLOW)
         self.assertIn("scripts/apply-gpui-patches.sh", WORKFLOW)
@@ -136,6 +179,14 @@ class RtlPackagingTests(unittest.TestCase):
         self.assertNotIn("build-rpm:", WORKFLOW)
         self.assertNotRegex(WORKFLOW, r"(?m)^\s*rpmbuild\s+-(?:ba|bb|bc|bi|br)\b")
         self.assertNotIn("rpmbuild --rebuild", WORKFLOW)
+
+    def test_release_tag_points_to_the_generated_spec_commit(self):
+        self.assertLess(
+            RELEASE_WORKFLOW.index("Commit generated SPEC to main"),
+            RELEASE_WORKFLOW.index("Publish GitHub Release"),
+        )
+        self.assertIn('--target "${TARGET_SHA}"', RELEASE_WORKFLOW)
+        self.assertIn("commit=$(git rev-parse HEAD)", RELEASE_WORKFLOW)
 
     def test_release_resolution_is_idempotent_without_force(self):
         self.assertIn('FORCE: ${{ inputs.force }}', RELEASE_WORKFLOW)

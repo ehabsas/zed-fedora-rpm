@@ -1,3 +1,4 @@
+import datetime
 import os
 import sys
 import tempfile
@@ -67,9 +68,28 @@ class ChangelogGeneratorTests(unittest.TestCase):
         self.assertIn("Version:        1.33.0", spec)
         self.assertIn("Upstream v1.33.0", spec)
         self.assertIn("Current upstream release notes", changelog)
-        self.assertNotIn("Old duplicate target entry", spec)
+        self.assertIn("Old duplicate target entry", spec)
+        self.assertIn("- 1.33.0-3", spec)
         self.assertEqual(spec.count("- 1.33.0-4"), 1)
         self.assertIn("Older packaging history", spec)
+
+    def test_historical_entries_preserve_same_version_and_dedupe_exact_nvr(self):
+        old = (
+            "* Tue Dec 22 2026 Packager <rpm@example.com> - 1.33.0-3\n"
+            "- First copy\n\n"
+            "* Mon Dec 21 2026 Packager <rpm@example.com> - 1.33.0-3\n"
+            "- Duplicate copy\n\n"
+            "* Sun Dec 20 2026 Packager <rpm@example.com> - 1.32.0-1\n"
+            "- Older version\n"
+        )
+        result = generator.historical_changelog_entries(old, "1.33.0")
+        self.assertIn("- 1.33.0-3", result)
+        self.assertEqual(result.count("- 1.33.0-3"), 1)
+        self.assertIn("- 1.32.0-1", result)
+
+    def test_rpm_changelog_date_is_locale_independent(self):
+        moment = datetime.datetime(2027, 1, 2, 12, 0, tzinfo=datetime.timezone.utc)
+        self.assertEqual(generator.rpm_changelog_date(moment), "Sat Jan 02 2027")
 
     def test_intervening_upstream_release_notes_are_included(self):
         rows = [

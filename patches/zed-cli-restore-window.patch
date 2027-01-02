@@ -1,21 +1,20 @@
 --- crates/zed/src/main.rs
 +++ crates/zed/src/main.rs
-@@ -1000,6 +1000,13 @@ pub(crate) fn open_startup_request(
-         let Some(requested) = cx.update(|cx| request.requested_paths(cx)) else {
-             request.open(app_state, cx);
+@@ -1024,6 +1024,13 @@ pub(crate) fn open_startup_request(
              return;
          };
-+
+ 
 +        // Explicit CLI paths should open on their own, without restoring the
 +        // previous session's windows alongside the requested project.
 +        if !requested.paths.is_empty() {
 +            request.open(app_state, cx);
 +            return;
 +        }
- 
++
          let mut requested = cx
-
-@@ -1159,7 +1159,6 @@ impl RequestedPaths {
+             .spawn({
+                 let fs = app_state.fs.clone();
+@@ -1159,7 +1166,6 @@ impl RequestedPaths {
              wsl,
              open_behavior,
              dev_container,
@@ -23,7 +22,7 @@
              cwd,
              ..
          } = request
-@@ -1202,7 +1201,6 @@ impl RequestedPaths {
+@@ -1202,7 +1208,6 @@ impl RequestedPaths {
              reuses_windows: !paths.is_empty()
                  && diff_paths.is_empty()
                  && !dev_container
@@ -31,7 +30,7 @@
                  && matches!(
                      open_behavior,
                      cli::OpenBehavior::Default | cli::OpenBehavior::ExistingWindow
-@@ -1219,14 +1217,13 @@ struct RequestedProject {
+@@ -1219,14 +1224,13 @@ struct RequestedProject {
  }
  
  impl RequestedProject {
@@ -48,7 +47,7 @@
          for path in &paths {
              if fs.is_dir(path).await {
                  joins_restored_windows = false;
-@@ -1249,9 +1246,7 @@ impl RequestedProject {
+@@ -1249,9 +1253,7 @@ impl RequestedProject {
          }
          let roots = resolved_paths(fs, roots).await;
          let outermost_roots = outermost_paths(&roots);
@@ -59,7 +58,7 @@
              return true;
          }
          PathList::new(&repository_paths(fs, &roots).await) == self.repositories
-@@ -1266,13 +1261,17 @@ impl RequestedProject {
+@@ -1266,13 +1268,17 @@ impl RequestedProject {
          if saved.location != SerializedWorkspaceLocation::Local {
              return None;
          }
@@ -79,7 +78,7 @@
                  project_groups.push(group);
              }
          }
-@@ -1281,6 +1280,30 @@ impl RequestedProject {
+@@ -1281,6 +1287,30 @@ impl RequestedProject {
      }
  }
  
@@ -110,71 +109,3 @@
  async fn restore_local_windows(
      app_state: &Arc<AppState>,
      requested: RequestedProject,
-@@ -1321,7 +1344,6 @@ async fn restore_local_windows(
-     };
- 
-     let mut error_count = 0;
--    let mut restored_in_time = true;
-     for multi_workspace in windows_to_restore.into_iter().flatten() {
-         let saved = multi_workspace.active_workspace;
-         let state = multi_workspace.state;
-@@ -1355,20 +1377,10 @@ async fn restore_local_windows(
-             .boxed_local()
-             .fuse();
-         let restored = futures::select_biased! {
--            restored = restoring => Some(restored),
--            () = restore_wait => None,
--        };
--        match restored {
--            Some(Ok(window)) => {
--                window
--                    .update(cx, |_, window, _| window.activate_window())
--                    .log_err();
--            }
--            Some(Err(error)) => {
--                log::error!("Failed to restore workspace: {error:#}");
--                error_count += 1;
--            }
--            None => {
-+            restored = restoring => restored,
-+            () = restore_wait => {
-+                // Show the window early, but keep waiting: dispatching the CLI open
-+                // before restoration finishes creates a second window.
-                 let window = restored_project
-                     .get()
-                     .and_then(|project| cx.update(|cx| window_of_project(project, cx)));
-@@ -1376,13 +1388,19 @@ async fn restore_local_windows(
-                     window
-                         .update(cx, |_, window, _| window.activate_window())
-                         .log_err();
--                    cx.spawn(async move |_| {
--                        restoring.await.log_err();
--                    })
--                    .detach();
-                 }
--                restored_in_time = false;
--                break;
-+                restoring.await
-+            }
-+        };
-+        match restored {
-+            Ok(window) => {
-+                window
-+                    .update(cx, |_, window, _| window.activate_window())
-+                    .log_err();
-+            }
-+            Err(error) => {
-+                log::error!("Failed to restore workspace: {error:#}");
-+                error_count += 1;
-             }
-         }
-     }
-@@ -1390,7 +1408,7 @@ async fn restore_local_windows(
-         let message = restore_errors_message(error_count);
-         cx.update(|cx| show_toast_in_active_workspace(&message, cx));
-     }
--    restored_in_time
-+    true
- }
- 
- fn window_of_project(project: EntityId, cx: &App) -> Option<WindowHandle<MultiWorkspace>> {

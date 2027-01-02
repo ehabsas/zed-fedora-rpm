@@ -54,4 +54,3 @@
 +        assert_eq!(natural_text_direction("123"), TextDirection::LeftToRight);
 +    }
 +}
-

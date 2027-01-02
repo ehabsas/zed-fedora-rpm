@@ -64,7 +64,7 @@ PATCHES=(
 printf 'Applying GPUI RTL patches to Cargo Git checkout: %s\n' "${GPUI_ROOT}"
 for patch_file in "${PATCHES[@]}"; do
     test -s "${PATCH_DIR}/${patch_file}"
-    patch --batch --forward -p0 -d "${GPUI_ROOT}" \
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p0 -d "${GPUI_ROOT}" \
         -i "${PATCH_DIR}/${patch_file}"
 done
 

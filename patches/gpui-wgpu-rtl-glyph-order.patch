@@ -1,18 +1,23 @@
 --- crates/gpui_wgpu/src/cosmic_text_system.rs
 +++ crates/gpui_wgpu/src/cosmic_text_system.rs
-@@ -743,1 +743,2 @@
+@@ -741,6 +741,7 @@ impl CosmicTextSystemState {
+             4,
+         );
          let mut layout_lines = Vec::with_capacity(1);
 +        let line_is_rtl = line.rtl;
-@@ -756,12 +757,23 @@
+         line.layout_to_buffer(
+             &mut self.scratch,
+             f32::from(font_size),
+@@ -753,7 +754,7 @@ impl CosmicTextSystemState {
+             cosmic_text::Hinting::Disabled,
+         );
+ 
 -        let Some(layout) = layout_lines.first() else {
 +        let Some(mut layout) = layout_lines.pop() else {
              return LineLayout {
                  font_size,
                  width: Pixels::ZERO,
-                 ascent: Pixels::ZERO,
-                 descent: Pixels::ZERO,
-                 runs: Vec::new(),
-                 len: text.len(),
+@@ -764,6 +765,17 @@ impl CosmicTextSystemState {
              };
          };
  
@@ -28,7 +33,12 @@
 +        }
 +
          let missing_glyphs = self.missing_glyph_sink.as_ref().map(|_| {
-@@ -1427,2 +1439,24 @@
+             self.missing_glyphs(
+                 text,
+@@ -1424,6 +1436,28 @@ mod tests {
+         Ok(text_system.layout_line(text, gpui::px(14.0), &runs))
+     }
+ 
 +    #[test]
 +    fn rtl_layout_returns_glyph_clusters_in_visual_order() -> Result<()> {
 +        let text_system = CosmicTextSystem::new("DejaVu Sans");
@@ -53,3 +63,4 @@
 +
      #[test]
      fn combining_marks_are_positioned_over_their_base() -> Result<()> {
+         let text_system = text_system()?;

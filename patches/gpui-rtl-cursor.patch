@@ -1,3 +1,13 @@
+--- crates/gpui/Cargo.toml
++++ crates/gpui/Cargo.toml
+@@ -110,6 +110,7 @@ taffy = { workspace = true, features = [
+     "block_layout",
+ ] }
+ thiserror.workspace = true
++unicode-bidi.workspace = true
+ unicode-segmentation.workspace = true
+ gpui_util.workspace = true
+ hdrhistogram = { workspace = true, optional = true }
 --- crates/gpui/src/text_system/line.rs
 +++ crates/gpui/src/text_system/line.rs
 @@ -1,11 +1,14 @@
@@ -18,7 +28,7 @@
  
  /// Pre-computed glyph data for efficient painting without per-glyph cache lookups.
  ///
-@@ -104,6 +107,190 @@ impl ShapedLine {
+@@ -103,6 +106,190 @@ impl ShapedLine {
          self
      }
  
@@ -209,7 +219,7 @@
      /// Paint the line of text to the window.
      pub fn paint(
          &self,
-@@ -962,6 +1149,23 @@ fn aligned_origin_x(
+@@ -960,6 +1147,23 @@ fn aligned_origin_x(
      }
  }
  
@@ -233,7 +243,7 @@
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -1006,6 +1210,232 @@ mod tests {
+@@ -1004,6 +1208,232 @@ mod tests {
          }
      }
  
@@ -466,13 +476,3 @@
      #[gpui::test]
      fn test_underline_handler_matches_default_paint(cx: &mut TestAppContext) {
          test_underline_handler_at_scales(cx, |window, cx| {
---- crates/gpui/Cargo.toml
-+++ crates/gpui/Cargo.toml
-@@ -115,6 +115,7 @@ taffy = { workspace = true, features = [
-     "content_size",
- ] }
- thiserror.workspace = true
-+unicode-bidi.workspace = true
- unicode-segmentation.workspace = true
- gpui_util.workspace = true
- hdrhistogram = { workspace = true, optional = true }
